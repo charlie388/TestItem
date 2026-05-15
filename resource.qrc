@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/icons">
+        <file>img/check.png</file>
+        <file>img/partial.png</file>
+        <file>img/uncheck.png</file>
+    </qresource>
+</RCC>
