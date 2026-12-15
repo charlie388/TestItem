@@ -3,10 +3,10 @@
 
 #include <QMainWindow>
 #include <QListWidgetItem>
-#include "object/testitem01form.h"
-#include "object/testitem02form.h"
-#include "object/testitem03form.h"
-#include "object/testitem04form.h"
+#include "testform/testitem01form.h"
+#include "testform/testitem02form.h"
+#include "testform/testitem03form.h"
+#include "testform/testitem04form.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {

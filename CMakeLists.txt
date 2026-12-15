@@ -9,17 +9,14 @@ set(CMAKE_AUTORCC ON)
 qt_add_executable(TestItem
     WIN32 MACOSX_BUNDLE
     main.cpp
-    mainwindow.cpp
-    mainwindow.h
-    mainwindow.ui
-    object/testitem.h object/testitem.cpp object/testitem.ui
-    object/testitem01form.h object/testitem01form.cpp object/testitem01form.ui
-    object/testitem02form.h object/testitem02form.cpp object/testitem02form.ui
-    object/testitem03form.h object/testitem03form.cpp object/testitem03form.ui
-    object/testform.h
+    mainwindow.h mainwindow.cpp mainwindow.ui
+    testitem.h testitem.cpp testitem.ui
+    testform/testform.h
+    testform/testitem01form.h testform/testitem01form.cpp testform/testitem01form.ui
+    testform/testitem02form.h testform/testitem02form.cpp testform/testitem02form.ui
+    testform/testitem03form.h testform/testitem03form.cpp testform/testitem03form.ui
+    testform/testitem04form.h testform/testitem04form.cpp testform/testitem04form.ui
     resource.qrc
-    object/testitem04form.h object/testitem04form.cpp object/testitem04form.ui
-
 )
 
 target_link_libraries(TestItem

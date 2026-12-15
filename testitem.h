@@ -1,7 +1,7 @@
 #ifndef TESTITEM_H
 #define TESTITEM_H
 
-#include "testform.h"
+#include "testform/testform.h"
 
 namespace Ui {
 class TestItem;

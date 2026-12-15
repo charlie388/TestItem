@@ -1,6 +1,6 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
-#include "object/testitem.h"
+#include "testitem.h"
 #include<QThread>
 
 MainWindow::MainWindow(QWidget *parent)
