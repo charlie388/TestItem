@@ -6,7 +6,6 @@ TestItem::TestItem(QWidget *parent)
     , ui(new Ui::TestItem)
 {
     ui->setupUi(this);
-    reviewable = false;
 }
 
 TestItem::~TestItem()
@@ -115,13 +114,6 @@ void TestItem::on_ng_Button_clicked()
 void TestItem::on_pass_Button_clicked()
 {
     setResult(E_PASS);
-}
-
-void TestItem::on_mask_Button_clicked()
-{
-    if(reviewable) {
-        emit reviewItem(index);
-    }
 }
 
 void TestItem::on_checkBox_clicked(bool checked)

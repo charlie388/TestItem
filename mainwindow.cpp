@@ -38,12 +38,9 @@ MainWindow::MainWindow(QWidget *parent)
         ui->stackedWidget->addWidget(testTable[i].pTestForm);
 
         connect(pItem, &TestItem::movetoNextItem, this, &MainWindow::movetoNextItem);
-        connect(pItem, &TestItem::reviewItem, this, &MainWindow::reviewItem);
         connect(pItem, &TestItem::processPartialChcek, this, &MainWindow::processPartialChcek);
 
-        connect(pItem->m_info.pTestForm,  &TestForm::ng, this, &MainWindow::ng);
-        connect(pItem->m_info.pTestForm,  &TestForm::pass, this, &MainWindow::pass);
-
+        connect(pItem->m_info.pTestForm,  &TestForm::setResult, pItem, &TestItem::setResult);
     }
     processPartialChcek();
     editItems(true);
@@ -158,27 +155,6 @@ void MainWindow::testResult(bool result)
 
 }
 
-void MainWindow::setTestItemResult(bool result, int sleepTime /*= 0*/)
-{
-    TestItem* pCurrentItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->currentItem()));
-
-    if (sleepTime)
-    {
-        repaint();
-        QThread::msleep(sleepTime);
-    }
-    //else
-    //    QThread::msleep(100);
-
-    if (pCurrentItem)
-    {
-        if (result)
-            pCurrentItem->setResult(E_PASS);
-        else
-            pCurrentItem->setResult(E_NG);
-    }
-}
-
 void MainWindow::movetoNextItem(int index)
 {
     // qDebug() << "MainWindow::movetoNextItem";
@@ -210,11 +186,6 @@ void MainWindow::movetoNextItem(int index)
         checkAllResult();
         stopTestGo();
     }
-}
-
-void MainWindow::reviewItem(int index)
-{
-    ui->listWidget->setCurrentRow(index);
 }
 
 void MainWindow::on_listWidget_currentItemChanged(QListWidgetItem *current, QListWidgetItem *previous)
@@ -269,14 +240,4 @@ void MainWindow::processPartialChcek()
             ui->checkAll->setCheckState(Qt::Unchecked);
         }
     }
-}
-
-void MainWindow::ng()
-{
-    setTestItemResult(false, 100);
-}
-
-void MainWindow::pass()
-{
-    setTestItemResult(true, 100);
 }

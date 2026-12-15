@@ -17,6 +17,7 @@ qt_add_executable(TestItem
     testform/testitem03form.h testform/testitem03form.cpp testform/testitem03form.ui
     testform/testitem04form.h testform/testitem04form.cpp testform/testitem04form.ui
     resource.qrc
+    factory_format.h
 )
 
 target_link_libraries(TestItem

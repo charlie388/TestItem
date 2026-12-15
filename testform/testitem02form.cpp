@@ -47,6 +47,6 @@ void TestItem02Form::reSendCmd(void)
     if(count >=3) {
         qDebug() << "testResult(true)";
         count = 0;
-        emit pass();
+        emit setResult(E_PASS);
     }
 }

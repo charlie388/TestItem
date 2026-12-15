@@ -26,7 +26,6 @@ public:
     void editItems(bool enable);
     void checkAllResult();
     void testResult(bool result);
-    void setTestItemResult(bool result, int sleepTime /*= 0*/);
     TestItem01Form testItem01Form;
     TestItem02Form testItem02Form;
     TestItem03Form testItem03Form;
@@ -34,12 +33,9 @@ public:
 
 private slots:
     void movetoNextItem(int index);
-    void reviewItem(int index);
     void on_listWidget_currentItemChanged(QListWidgetItem *current, QListWidgetItem *previous);
     void on_checkAll_clicked(bool checked);
     void processPartialChcek();
-    void ng();
-    void pass();
 
 private:
     Ui::MainWindow *ui;

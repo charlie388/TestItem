@@ -2,6 +2,7 @@
 #define TESTFORM_H
 
 #include <QWidget>
+#include "../factory_format.h"
 
 class TestForm : public QWidget {
     Q_OBJECT
@@ -13,8 +14,7 @@ public:
 
 signals:
     void readyToBeDeleted();
-    void ng();
-    void pass();
+    void setResult(TEST_RESULT result);
 };
 
 #endif // TESTFORM_H
