@@ -12,13 +12,16 @@ qt_add_executable(TestItem
     mainwindow.h mainwindow.cpp mainwindow.ui
     testitem.h testitem.cpp testitem.ui
     testform/testform.h
-    testform/testitem01form.h testform/testitem01form.cpp testform/testitem01form.ui
-    testform/testitem02form.h testform/testitem02form.cpp testform/testitem02form.ui
-    testform/testitem03form.h testform/testitem03form.cpp testform/testitem03form.ui
-    testform/testitem04form.h testform/testitem04form.cpp testform/testitem04form.ui
+    testform/testform01.h testform/testform01.cpp testform/testform01.ui
+    testform/testform02.h testform/testform02.cpp testform/testform02.ui
+    testform/testform03.h testform/testform03.cpp testform/testform03.ui
+    testform/testform04.h testform/testform04.cpp testform/testform04.ui
     resource.qrc
     factory_format.h
 )
+
+target_include_directories(${PROJECT_NAME} PRIVATE  ${CMAKE_CURRENT_SOURCE_DIR}
+                                                    ${CMAKE_CURRENT_SOURCE_DIR}/testform)
 
 target_link_libraries(TestItem
     PRIVATE

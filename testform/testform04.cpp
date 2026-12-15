@@ -1,6 +1,6 @@
-#include "testitem04form.h"
-#include "object/ui_testitem04form.h"
-#include "ui_testitem04form.h"
+#include "testform04.h"
+#include "object/ui_testform04.h"
+#include "ui_testform04.h"
 
 TestItem04Form::TestItem04Form(QWidget *parent)
     : TestForm(parent)

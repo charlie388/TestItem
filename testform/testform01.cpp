@@ -1,25 +1,25 @@
-#include "testitem03form.h"
-#include "ui_testitem03form.h"
+#include "testform01.h"
+#include "ui_testform01.h"
 
-TestItem03Form::TestItem03Form(QWidget *parent)
+TestItem01Form::TestItem01Form(QWidget *parent)
     : TestForm(parent)
-    , ui(new Ui::TestItem03Form)
+    , ui(new Ui::TestItem01Form)
 {
     ui->setupUi(this);
     connect(&reSendTimer, SIGNAL(timeout()), this, SLOT(reSendCmd()));
 }
 
-TestItem03Form::~TestItem03Form()
+TestItem01Form::~TestItem01Form()
 {
     delete ui;
 }
 
-void TestItem03Form::startTest()
+void TestItem01Form::startTest()
 {
     reSendTimer.start(1000);
 }
 
-void TestItem03Form::prepareClose()
+void TestItem01Form::prepareClose()
 {
     if (reSendTimer.isActive()) {
         reSendTimer.stop();
@@ -29,15 +29,15 @@ void TestItem03Form::prepareClose()
     });
 }
 
-void TestItem03Form::reSendCmd(void)
+void TestItem01Form::reSendCmd(void)
 {
-    qDebug() << "TestItem03Form::reSendCmd";
+    qDebug() << "TestItem01Form::reSendCmd";
     static int toggle = 0;
     if(toggle != 0) {
         toggle = 0;
-        ui->label->setText("TestItem3");
+        ui->label->setText("TestItem1");
     } else {
         toggle = 1;
-        ui->label->setText("TestItem03");
+        ui->label->setText("TestItem01");
     }
 }

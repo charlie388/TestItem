@@ -1,5 +1,5 @@
-#include "testitem02form.h"
-#include "ui_testitem02form.h"
+#include "testform02.h"
+#include "ui_testform02.h"
 
 TestItem02Form::TestItem02Form(QWidget *parent)
     : TestForm(parent)
