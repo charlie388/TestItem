@@ -157,7 +157,7 @@ QPushButton:disabled{color: Gray; background-color: LightGray;  }
 	padding-left: 10px;
 	padding-right:10px;
     width: 30px;
-    height: 60px;
+    height: 30px;
 }
 
 /* Icon for the checked state */
@@ -168,6 +168,16 @@ QCheckBox::indicator:checked {
 /* (Optional) Icon or empty box for the unchecked state */
 QCheckBox::indicator:unchecked {
     image: url(:/icons/img/uncheck.png);
+}
+
+/* Icon for the checked state */
+QCheckBox::indicator:checked:disabled {
+    image: url(:/icons/img/check-disable.png);
+}
+
+/* (Optional) Icon or empty box for the unchecked state */
+QCheckBox::indicator:unchecked:disabled {
+    image: url(:/icons/img/uncheck-disable.png);
 }</string>
    </property>
    <property name="text">

@@ -8,6 +8,12 @@ MainWindow::MainWindow(QWidget *parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    connect(ui->pbStopTest, &QPushButton::clicked, this, [this](){
+        stopTestGo();
+    });
+    connect(ui->pbStartTest, &QPushButton::clicked, this, [this](){
+        startTestGo();
+    });
 
     TEST_INFO testTable[] =
     {
@@ -56,7 +62,7 @@ MainWindow::~MainWindow()
     delete ui;
 }
 
-void MainWindow::startTest()
+void MainWindow::startTestGo()
 {
     editItems(false);
 
@@ -85,11 +91,11 @@ void MainWindow::startTest()
     }
 
     if(i>=count) {
-        stopTest();
+        stopTestGo();
     }
 }
 
-void MainWindow::stopTest()
+void MainWindow::stopTestGo()
 {
     int count = ui->listWidget->count();
     for(int i=0; i<count; i++) {
@@ -202,7 +208,7 @@ void MainWindow::movetoNextItem(int index)
 
     if(i>=count) {
         checkAllResult();
-        stopTest();
+        stopTestGo();
     }
 }
 
@@ -263,16 +269,6 @@ void MainWindow::processPartialChcek()
             ui->checkAll->setCheckState(Qt::Unchecked);
         }
     }
-}
-
-void MainWindow::on_pbStartTest_clicked()
-{
-    startTest();
-}
-
-void MainWindow::on_pbStopTest_clicked()
-{
-    stopTest();
 }
 
 void MainWindow::ng()

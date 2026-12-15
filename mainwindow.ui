@@ -249,6 +249,20 @@ QCheckBox::indicator:unchecked {
 
 QCheckBox::indicator:indeterminate {
     image: url(:/icons/img/partial.png);
+}
+
+/* Icon for the checked state */
+QCheckBox::indicator:checked:disabled {
+    image: url(:/icons/img/check-disable.png);
+}
+
+/* (Optional) Icon or empty box for the unchecked state */
+QCheckBox::indicator:unchecked:disabled {
+    image: url(:/icons/img/uncheck-disable.png);
+}
+
+QCheckBox::indicator:indeterminate:disabled {
+    image: url(:/icons/img/partial-disable.png);
 }</string>
     </property>
     <property name="text">
@@ -262,16 +276,7 @@ QCheckBox::indicator:indeterminate {
     </property>
    </widget>
   </widget>
-  <widget class="QMenuBar" name="menubar">
-   <property name="geometry">
-    <rect>
-     <x>0</x>
-     <y>0</y>
-     <width>1280</width>
-     <height>20</height>
-    </rect>
-   </property>
-  </widget>
+  <widget class="QMenuBar" name="menubar"/>
   <widget class="QStatusBar" name="statusbar"/>
  </widget>
  <resources/>

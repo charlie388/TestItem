@@ -21,8 +21,8 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
-    void startTest();
-    void stopTest();
+    void startTestGo();
+    void stopTestGo();
     void editItems(bool enable);
     void checkAllResult();
     void testResult(bool result);
@@ -38,8 +38,6 @@ private slots:
     void on_listWidget_currentItemChanged(QListWidgetItem *current, QListWidgetItem *previous);
     void on_checkAll_clicked(bool checked);
     void processPartialChcek();
-    void on_pbStartTest_clicked();
-    void on_pbStopTest_clicked();
     void ng();
     void pass();
 

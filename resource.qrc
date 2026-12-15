@@ -3,5 +3,8 @@
         <file>img/check.png</file>
         <file>img/partial.png</file>
         <file>img/uncheck.png</file>
+        <file>img/check-disable.png</file>
+        <file>img/partial-disable.png</file>
+        <file>img/uncheck-disable.png</file>
     </qresource>
 </RCC>
