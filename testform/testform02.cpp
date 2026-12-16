@@ -1,26 +1,26 @@
 #include "testform02.h"
 #include "ui_testform02.h"
 
-TestItem02Form::TestItem02Form(QWidget *parent)
+TestForm02::TestForm02(QWidget *parent)
     : TestForm(parent)
-    , ui(new Ui::TestItem02Form)
+    , ui(new Ui::TestForm02)
 {
     ui->setupUi(this);
     connect(&reSendTimer, SIGNAL(timeout()), this, SLOT(reSendCmd()));
 }
 
-TestItem02Form::~TestItem02Form()
+TestForm02::~TestForm02()
 {
     delete ui;
 }
 
-void TestItem02Form::startTest()
+void TestForm02::startTest()
 {
     count = 0;
     reSendTimer.start(1000);
 }
 
-void TestItem02Form::prepareClose()
+void TestForm02::prepareClose()
 {
     if (reSendTimer.isActive()) {
         reSendTimer.stop();
@@ -30,10 +30,10 @@ void TestItem02Form::prepareClose()
     });
 }
 
-void TestItem02Form::reSendCmd(void)
+void TestForm02::reSendCmd(void)
 {
-    qDebug() << "TestItem02Form::reSendCmd";
-    static int toggle = 0;
+    qDebug() << "TestForm02::reSendCmd";
+    static int toggle = 1;
 
     if(toggle != 0) {
         toggle = 0;

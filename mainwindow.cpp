@@ -2,6 +2,10 @@
 #include "ui_mainwindow.h"
 #include "testitem.h"
 #include<QThread>
+#include "testform/testform01.h"
+#include "testform/testform02.h"
+#include "testform/testform03.h"
+#include "testform/testform04.h"
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -17,10 +21,10 @@ MainWindow::MainWindow(QWidget *parent)
 
     TEST_INFO testTable[] =
     {
-        { E_MANUAL,  tr("test item 01"), &testItem01Form},
-        { E_AUTO,    tr("test item 02"), &testItem02Form},
-        { E_MANUAL,  tr("test item 03"), &testItem03Form},
-        { E_AUTO,    tr("test item 04"), &testItem04Form},
+        { E_MANUAL,  tr("test item 01"), new TestForm01(this)},
+        { E_AUTO,    tr("test item 02"), new TestForm02(this)},
+        { E_MANUAL,  tr("test item 03"), new TestForm03(this)},
+        { E_AUTO,    tr("test item 04"), new TestForm04(this)},
     };
 
     for (int i = 0; i < sizeof(testTable)/sizeof (TEST_INFO); i++) {

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>TestItem02Form</class>
- <widget class="QWidget" name="TestItem02Form">
+ <class>TestForm02</class>
+ <widget class="QWidget" name="TestForm02">
   <property name="geometry">
    <rect>
     <x>0</x>

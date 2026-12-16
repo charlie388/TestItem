@@ -3,10 +3,6 @@
 
 #include <QMainWindow>
 #include <QListWidgetItem>
-#include "testform/testform01.h"
-#include "testform/testform02.h"
-#include "testform/testform03.h"
-#include "testform/testform04.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -26,10 +22,6 @@ public:
     void editItems(bool enable);
     void checkAllResult();
     void testResult(bool result);
-    TestItem01Form testItem01Form;
-    TestItem02Form testItem02Form;
-    TestItem03Form testItem03Form;
-    TestItem04Form testItem04Form;
 
 private slots:
     void movetoNextItem(int index);

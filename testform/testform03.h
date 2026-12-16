@@ -5,16 +5,16 @@
 #include <QTimer>
 
 namespace Ui {
-class TestItem03Form;
+class TestForm03;
 }
 
-class TestItem03Form : public TestForm
+class TestForm03 : public TestForm
 {
     Q_OBJECT
 
 public:
-    explicit TestItem03Form(QWidget *parent = nullptr);
-    ~TestItem03Form();
+    explicit TestForm03(QWidget *parent = nullptr);
+    ~TestForm03();
     void startTest() override;
     void prepareClose() override;
 
@@ -22,7 +22,7 @@ public slots:
     void reSendCmd(void);
 
 private:
-    Ui::TestItem03Form *ui;
+    Ui::TestForm03 *ui;
     QTimer reSendTimer;
 };
 
