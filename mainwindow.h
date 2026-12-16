@@ -3,6 +3,7 @@
 
 #include <QMainWindow>
 #include <QListWidgetItem>
+#include "testitem.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -29,10 +30,20 @@ protected:
 
 private slots:
     void movetoNextItem();
-    void on_checkAll_clicked(bool checked);
+    void onCheckAllClicked(bool checked);
     void processPartialChcek();
 
 private:
+    void        showErrorMessageBox(QString str);
+    void        creatTestItemDefCfg(QString path, TEST_INFO *pInfo, int Count);
+    void        saveTestItemCfg();
+    QString     getCVSFilePath(bool tempFile = false);
+    void        writeCVSFile(bool result);
+
     Ui::MainWindow *ui;
+    QString         strMode;
+    QString         qCVSPath;
+    QString         saveCurrent;  // device current
+    QString         saveVoltage;  // device voltage
 };
 #endif // MAINWINDOW_H

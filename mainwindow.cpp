@@ -1,7 +1,10 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
+#include <QMessageBox>
+#include <QFile>
+#include <QDir>
+#include <QSettings>
 #include "testitem.h"
-#include<QThread>
 #include "testform/testform01.h"
 #include "testform/testform02.h"
 #include "testform/testform03.h"
@@ -19,18 +22,43 @@ MainWindow::MainWindow(QWidget *parent)
         startTestGo();
     });
 
+    strMode = "demo";
+/**************************** Test Item Setting Start ***********************************************/
+    connect(ui->checkAll, &QCheckBox::clicked, this, &MainWindow::onCheckAllClicked);
+
+    // 若是testForm有emit setResult(E_PASS) or setResult(E_NG)，就是E_AUTO。反之則為E_MANUAL
     TEST_INFO testTable[] =
     {
-        { E_MANUAL,  tr("test item 01"), new TestForm01(this)},
-        { E_AUTO,    tr("test item 02"), new TestForm02(this)},
-        { E_MANUAL,  tr("test item 03"), new TestForm03(this)},
-        { E_AUTO,    tr("test item 04"), new TestForm04(this)},
+        { E_MANUAL, tr("item01"), tr("test item 01"), new TestForm01(this)},
+        { E_AUTO,   tr("item02"), tr("test item 02"), new TestForm02(this)},
+        { E_MANUAL, tr("item03"), tr("test item 03"), new TestForm03(this)},
+        { E_AUTO,   tr("item04"), tr("test item 04"), new TestForm04(this)},
     };
 
+    QString cfgPath = QApplication::applicationDirPath();
+    cfgPath += "/cfg/testitem.ini";
+
+    if (!QFile::exists(cfgPath))
+        creatTestItemDefCfg(cfgPath, testTable, sizeof(testTable)/sizeof(TEST_INFO));
+
+    QSettings settings(cfgPath, QSettings::IniFormat);
+    settings.beginGroup("item");
     for (int i = 0; i < sizeof(testTable)/sizeof (TEST_INFO); i++) {
+
+        //check iniKey only contain alphabetic and number.
+        QString iniKey = testTable->iniKey;
+        static const QRegularExpression re("[^a-zA-Z0-9]");
+        iniKey.remove(re);
+        testTable->iniKey = iniKey;
+
         TestItem *pItem =  new TestItem(this);
         pItem->setTestInfo(testTable[i]);
-        pItem->setChecked(true);
+
+        if (settings.value(pItem->m_info.iniKey).toInt()) {
+            pItem->setChecked(true);
+        } else {
+            pItem->setChecked(false);
+        }
 
         QListWidgetItem *item = new QListWidgetItem;
         item->setSizeHint(pItem->size());
@@ -45,6 +73,8 @@ MainWindow::MainWindow(QWidget *parent)
 
         connect(pItem->m_info.pTestForm,  &TestForm::setResult, pItem, &TestItem::setResult);
     }
+    settings.endGroup();
+
     processPartialChcek();
     editItems(true);
 
@@ -52,10 +82,14 @@ MainWindow::MainWindow(QWidget *parent)
     ui->stackedWidget->setCurrentIndex(0); // it point blank widget
 
     ui->listWidget->viewport()->installEventFilter(this);
+/**************************** Test Item Setting End   ***********************************************/
+    saveCurrent = QString("");  // device current
+    saveVoltage = QString("");  // device voltage
 }
 
 MainWindow::~MainWindow()
 {
+    saveTestItemCfg();
     delete ui;
 }
 
@@ -154,7 +188,14 @@ void MainWindow::checkAllResult()
 
 void MainWindow::testResult(bool result)
 {
+    // add result item
+    // ui->resultwidget->addResultItem(QDateTime::currentDateTime().toString("yyyy/MM/dd hh:mm:ss"),
+    //                                 ui->serialno_value->text(),
+    //                                 result);
 
+    writeCVSFile(result);
+
+    // startTest();
 }
 
 // protected:
@@ -213,7 +254,7 @@ void MainWindow::movetoNextItem()
     previousItem->m_info.pTestForm->prepareClose();
 }
 
-void MainWindow::on_checkAll_clicked(bool checked)
+void MainWindow::onCheckAllClicked(bool checked)
 {
     Qt::CheckState state = Qt::Checked;
     if(checked) {
@@ -250,4 +291,141 @@ void MainWindow::processPartialChcek()
             ui->checkAll->setCheckState(Qt::Unchecked);
         }
     }
+}
+
+//private:
+
+void MainWindow::showErrorMessageBox(QString str)
+{
+    QMessageBox msgBox;
+    msgBox.setWindowTitle(tr("訊息"));
+    msgBox.setText(str);
+    msgBox.setStandardButtons(QMessageBox::Ok);
+    msgBox.exec();
+
+    return;
+}
+
+void MainWindow::creatTestItemDefCfg(QString path, TEST_INFO *pInfo, int Count)
+{
+    QSettings settings(path,QSettings::IniFormat);
+
+    settings.beginGroup("item");
+    for (int i=0; i<Count; i++)
+    {
+        settings.setValue(pInfo[i].iniKey, 1);
+    }
+    settings.endGroup();
+}
+
+void MainWindow::saveTestItemCfg()
+{
+    QString cfgPath = QApplication::applicationDirPath();
+    cfgPath += "/cfg/testitem.ini";
+
+    QSettings settings(cfgPath, QSettings::IniFormat);
+
+    settings.beginGroup("item");
+    for (int i=0; i<ui->listWidget->count(); i++)
+    {
+        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
+        if (testItem) {
+            settings.setValue(testItem->m_info.iniKey, (int)testItem->isChecked());
+        }
+    }
+    settings.endGroup();
+}
+
+QString MainWindow::getCVSFilePath(bool tempFile /*= false*/)
+{
+    QString qPath = QApplication::applicationDirPath()+"/" + "log";
+    QDir dir(qPath);
+    if(!dir.exists())
+        dir.mkdir(qPath);
+
+    qPath = QApplication::applicationDirPath()+"/" + "log/" + strMode;
+
+    dir.setPath(qPath);
+    if(!dir.exists())
+        dir.mkdir(qPath);
+
+    QString qfilePath;
+
+    if (tempFile)
+        qfilePath = qPath + "/temp.csv";
+    else
+    {
+        for (int i=1; i<100; i++)  // 01-99
+        {
+            qfilePath = qPath + "/"+QDateTime::currentDateTime().toString("yyyyMMdd_")+ QString("%1").arg(i, 2, 10, QChar('0')) + ".csv";
+            //qfilePath = qPath + "/"+QDateTime::currentDateTime().toString("yyyyMMdd_")+ QString::number(i) + ".csv";
+
+            if (!QFile::exists(qfilePath))
+                break;
+        }
+    }
+
+    return qfilePath;
+}
+
+void MainWindow::writeCVSFile(bool result)
+{
+    if (qCVSPath.isEmpty())
+        qCVSPath = getCVSFilePath();
+
+    QFile file(qCVSPath);
+
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
+    {
+        showErrorMessageBox(tr("Can not write cvs file"));
+        return;
+    }
+
+    QTextStream out(&file);
+    if (0 == file.size())
+    {
+        out.setGenerateByteOrderMark(true);
+        out << "operator,";
+        out << "SN,";
+        out << "time,";
+        out << "result,";
+        out << "voltage,";
+        out << "current,";
+        // out << "4G Signal,";
+
+        for (int i=0; i<ui->listWidget->count(); i++)
+        {
+            TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
+            out << testItem->m_info.title;
+            if (ui->listWidget->count() > i+1)
+                out << ",";
+        }
+        out << "\n";
+    }
+
+    out << "202601001" << ","; // ui->operator_value->text()
+    out << "A123456789012" << ","; // ui->serialno_value->text()
+    out << QDateTime::currentDateTime().toString("yyyy/MM/dd hh:mm:ss") << ",";
+    out << (result ? "V" : "X") << ",";
+    out << saveVoltage << ",";
+    out << saveCurrent << ",";
+    // out << ui->signal_value->text() << ",";
+
+    for (int i=0; i<ui->listWidget->count(); i++)
+    {
+        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
+
+        if(testItem->getResult() == E_PASS) {
+            out << "V";
+        } else if(testItem->getResult() == E_NG) {
+            out << "X";
+        } else {
+            out << "N/A";
+        }
+        if (ui->listWidget->count() > i+1)
+            out << ",";
+    }
+    out << "\n";
+
+    file.close();
 }

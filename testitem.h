@@ -9,6 +9,7 @@ class TestItem;
 
 typedef struct S_TEST_TABLE_ {
     TEST_WAY      testWay;
+    QString       iniKey; // The key for ini file format should only contain alphabet and number.
     QString       title;
     TestForm      *pTestForm;
 }TEST_INFO;
