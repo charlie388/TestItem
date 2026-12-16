@@ -37,7 +37,6 @@ MainWindow::MainWindow(QWidget *parent)
 
         ui->listWidget->addItem(item);
         ui->listWidget->setItemWidget(item, pItem);
-        pItem ->setIndex(ui->listWidget->row(item));
 
         ui->stackedWidget->addWidget(testTable[i].pTestForm);
 
@@ -49,13 +48,10 @@ MainWindow::MainWindow(QWidget *parent)
     processPartialChcek();
     editItems(true);
 
-    //block signal to slot on ui->listWidget
-    QSignalBlocker blocker(ui->listWidget);
-    ui->listWidget->clearSelection();  // 移除當前的itme focus 多選
-    ui->listWidget->setCurrentRow(-1); // 移除當前的itme focus 單選
-    ui->listWidget->setCurrentIndex(QModelIndex()); // 徹底清空內部 Index 焦點
+    ui->listWidget->setCurrentRow(-1);  // 移除當前的itme focus
+    ui->stackedWidget->setCurrentIndex(0); // it point blank widget
 
-    ui->stackedWidget->setCurrentIndex(0); // it point blank widget;
+    ui->listWidget->viewport()->installEventFilter(this);
 }
 
 MainWindow::~MainWindow()
@@ -79,14 +75,15 @@ void MainWindow::startTestGo()
 
 
     for(i=0; i<count; i++) {
-        TestItem* testItem = qobject_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
+        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
 
         if (testItem && testItem->isChecked()) {
             testItem->setSelected(true);
+            testItem->maskLower();
+            qDebug() << "startTestGo " << testItem->m_info.title;
             ui->stackedWidget->setCurrentWidget(testItem->m_info.pTestForm);
-            testItem->m_info.pTestForm->startTest();
             ui->listWidget->setCurrentRow(i);
-            qDebug() << "startTest " << testItem->m_info.title;
+            testItem->m_info.pTestForm->startTest();
             break;
         }
     }
@@ -100,15 +97,16 @@ void MainWindow::stopTestGo()
 {
     int count = ui->listWidget->count();
     for(int i=0; i<count; i++) {
-        TestItem* testItem = qobject_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
+        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
 
         if (testItem && testItem->isChecked() && (testItem->getResult()==E_NONE)) {
             testItem->setSelected(false);
-            testItem->m_info.pTestForm->prepareClose();
+            testItem->maskRaise();
+            qDebug() << "stopTestGo " << testItem->m_info.title;
             QEventLoop loop;
             connect(testItem->m_info.pTestForm, &TestForm::readyToBeDeleted, &loop, &QEventLoop::quit);
+            testItem->m_info.pTestForm->prepareClose();
             loop.exec();
-            qDebug() << "stopTest " << testItem->m_info.title;
             break;
         }
     }
@@ -159,52 +157,60 @@ void MainWindow::testResult(bool result)
 
 }
 
-void MainWindow::movetoNextItem(int index)
+// protected:
+
+bool MainWindow::eventFilter(QObject *obj, QEvent *event)
 {
-    // qDebug() << "MainWindow::movetoNextItem";
-
-    TestItem* previousItem = qobject_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(index)));
-    previousItem->setSelected(false);
-    previousItem->m_info.pTestForm->prepareClose();
-    QEventLoop loop;
-    connect(previousItem->m_info.pTestForm, &TestForm::readyToBeDeleted, &loop, &QEventLoop::quit);
-    loop.exec();
-    qDebug() << "pPreviousItem " << previousItem->m_info.title;
-
-    int count = ui->listWidget->count();
-    int i;
-    for (i=index+1; i<count; i++) {
-        TestItem* testItem = qobject_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
-
-        if (testItem && testItem->isChecked()) {
-            testItem->setSelected(true);
-            ui->stackedWidget->setCurrentWidget(testItem->m_info.pTestForm);
-            testItem->m_info.pTestForm->startTest();
-            ui->listWidget->setCurrentRow(i);
-            qDebug() << "pCurrentItem " << testItem->m_info.title;
+    if (obj == ui->listWidget->viewport()) {
+        switch (event->type()) {
+        // case QEvent::Wheel:               // 攔截滾輪
+        case QEvent::MouseButtonPress:    // 攔截滑鼠按下（防止設定 currentItem）
+        case QEvent::MouseButtonDblClick: // 攔截滑鼠雙擊
+        case QEvent::MouseMove:           // 攔截滑鼠按住拖曳（防止切換 currentItem）
+            return true; // 直接吃掉事件，不讓 QListWidget 處理
+        default:
             break;
         }
     }
-
-    if(i>=count) {
-        checkAllResult();
-        stopTestGo();
-    }
+    return QWidget::eventFilter(obj, event);
 }
 
-void MainWindow::on_listWidget_currentItemChanged(QListWidgetItem *current, QListWidgetItem *previous)
-{
-    qDebug() << "MainWindow::on_listWidget_currentItemChanged";
-    TestItem* previousItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(previous));
-    if (previousItem) {
-        previousItem->maskRaise();
-    }
+//private slots:
 
-    TestItem* currentItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(current));
-    if (currentItem) {
-        currentItem->maskLower();
-        ui->stackedWidget->setCurrentWidget(currentItem->m_info.pTestForm);
-    }
+void MainWindow::movetoNextItem()
+{
+    int index = ui->listWidget->currentRow();
+    TestItem* previousItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(index)));
+    previousItem->setSelected(false);
+    previousItem->maskRaise();
+    qDebug() << "pPreviousItem " << previousItem->m_info.title;
+
+    // 使用 Qt::SingleShotConnection (Qt 6+) 確保只觸發一次，並避免阻塞主執行緒
+    connect(previousItem->m_info.pTestForm, &TestForm::readyToBeDeleted, this, [this, index]() {
+
+        int count = ui->listWidget->count();
+        int i;
+        for (i=index+1; i<count; i++) {
+            TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
+
+            if (testItem && testItem->isChecked()) {
+                testItem->setSelected(true);
+                testItem->maskLower();
+                qDebug() << "pCurrentItem " << testItem->m_info.title;
+                ui->stackedWidget->setCurrentWidget(testItem->m_info.pTestForm);
+                ui->listWidget->setCurrentRow(i);
+                testItem->m_info.pTestForm->startTest();
+                break;
+            }
+        }
+
+        if(i>=count) {
+            stopTestGo();
+            checkAllResult();
+        }
+
+    }, Qt::SingleShotConnection);
+    previousItem->m_info.pTestForm->prepareClose();
 }
 
 void MainWindow::on_checkAll_clicked(bool checked)

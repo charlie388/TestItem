@@ -17,20 +17,22 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
+
     void startTestGo();
     void stopTestGo();
     void editItems(bool enable);
     void checkAllResult();
     void testResult(bool result);
 
+protected:
+    bool eventFilter(QObject *obj, QEvent *event) override;
+
 private slots:
-    void movetoNextItem(int index);
-    void on_listWidget_currentItemChanged(QListWidgetItem *current, QListWidgetItem *previous);
+    void movetoNextItem();
     void on_checkAll_clicked(bool checked);
     void processPartialChcek();
 
 private:
     Ui::MainWindow *ui;
-    bool m_isInternalCodeChange = false;
 };
 #endif // MAINWINDOW_H

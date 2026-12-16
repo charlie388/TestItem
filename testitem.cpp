@@ -72,7 +72,7 @@ void TestItem::setResult(TEST_RESULT result)
         }
     }
 
-    emit movetoNextItem(this->index);
+    emit movetoNextItem();
 }
 
 void TestItem::clearResult()
@@ -84,16 +84,6 @@ void TestItem::clearResult()
 TEST_RESULT TestItem::getResult()
 {
     return m_result;
-}
-
-void TestItem::setIndex(int index)
-{
-    this->index = index;
-}
-
-int TestItem::getIndex()
-{
-    return this->index;
 }
 
 void TestItem::maskRaise()

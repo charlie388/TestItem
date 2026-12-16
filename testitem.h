@@ -28,8 +28,6 @@ public:
     void setSelected(bool select);
     void clearResult();
     TEST_RESULT getResult();
-    void setIndex(int index);
-    int getIndex();
     void maskRaise();
     void maskLower();
     TEST_INFO    m_info;
@@ -38,7 +36,7 @@ public slots:
     void setResult(TEST_RESULT result);
 
 signals:
-    void movetoNextItem(int index);
+    void movetoNextItem();
     void processPartialChcek();
 
 private slots:
@@ -50,7 +48,6 @@ private slots:
 private:
     Ui::TestItem *ui;
     TEST_RESULT  m_result;
-    int index;
 };
 
 #endif // TESTITEM_H
