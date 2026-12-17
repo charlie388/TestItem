@@ -21,35 +21,35 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->pbStartTest, &QPushButton::clicked, this, [this](){
         startTestGo();
     });
-
-    strMode = "demo";
-/**************************** Test Item Setting Start ***********************************************/
     connect(ui->checkAll, &QCheckBox::clicked, this, &MainWindow::onCheckAllClicked);
+    strMode = "demo";
+
+/**************************** Test Item Setting Start ***********************************************/
 
     // 若是testForm有emit setResult(E_PASS) or setResult(E_NG)，就是E_AUTO。反之則為E_MANUAL
-    TEST_INFO testTable[] =
-    {
-        { E_MANUAL, tr("item01"), tr("test item 01"), new TestForm01(this)},
-        { E_AUTO,   tr("item02"), tr("test item 02"), new TestForm02(this)},
-        { E_MANUAL, tr("item03"), tr("test item 03"), new TestForm03(this)},
-        { E_AUTO,   tr("item04"), tr("test item 04"), new TestForm04(this)},
-    };
+    testTable =
+        {
+            { E_MANUAL, tr("item01"), tr("test item 01"), [](QWidget *parent) -> TestForm* { return new TestForm01(parent); }},
+            { E_AUTO,   tr("item02"), tr("test item 02"), [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
+            { E_MANUAL, tr("item03"), tr("test item 03"), [](QWidget *parent) -> TestForm* { return new TestForm03(parent); }},
+            { E_AUTO,   tr("item04"), tr("test item 04"), [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
+        };
 
     QString cfgPath = QApplication::applicationDirPath();
     cfgPath += "/cfg/testitem.ini";
 
     if (!QFile::exists(cfgPath))
-        creatTestItemDefCfg(cfgPath, testTable, sizeof(testTable)/sizeof(TEST_INFO));
+        creatTestItemDefCfg(cfgPath, testTable);
 
     QSettings settings(cfgPath, QSettings::IniFormat);
     settings.beginGroup("item");
-    for (int i = 0; i < sizeof(testTable)/sizeof (TEST_INFO); i++) {
+    for (int i = 0; i < testTable.size(); i++) {
 
         //check iniKey only contain alphabetic and number.
-        QString iniKey = testTable->iniKey;
+        QString iniKey = testTable[i].iniKey;
         static const QRegularExpression re("[^a-zA-Z0-9]");
         iniKey.remove(re);
-        testTable->iniKey = iniKey;
+        testTable[i].iniKey = iniKey;
 
         TestItem *pItem =  new TestItem(this);
         pItem->setTestInfo(testTable[i]);
@@ -66,12 +66,8 @@ MainWindow::MainWindow(QWidget *parent)
         ui->listWidget->addItem(item);
         ui->listWidget->setItemWidget(item, pItem);
 
-        ui->stackedWidget->addWidget(testTable[i].pTestForm);
-
         connect(pItem, &TestItem::movetoNextItem, this, &MainWindow::movetoNextItem);
         connect(pItem, &TestItem::processPartialChcek, this, &MainWindow::processPartialChcek);
-
-        connect(pItem->m_info.pTestForm,  &TestForm::setResult, pItem, &TestItem::setResult);
     }
     settings.endGroup();
 
@@ -79,8 +75,6 @@ MainWindow::MainWindow(QWidget *parent)
     editItems(true);
 
     ui->listWidget->setCurrentRow(-1);  // 移除當前的itme focus
-    ui->stackedWidget->setCurrentIndex(0); // it point blank widget
-
     ui->listWidget->viewport()->installEventFilter(this);
 /**************************** Test Item Setting End   ***********************************************/
     saveCurrent = QString("");  // device current
@@ -100,6 +94,7 @@ void MainWindow::startTestGo()
     ui->result_value->setText("");
     int i = 0;
     int count = ui->listWidget->count();
+
     for (i=0; i<count; i++)
     {
         TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
@@ -107,6 +102,20 @@ void MainWindow::startTestGo()
         if (testItem) { testItem->clearResult(); }
     }
 
+    // in cass reenter startTestGo() before finish
+    if (currentTestForm != nullptr) {
+        int index = ui->listWidget->currentRow();
+        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(index)));
+        testItem->setSelected(false);
+        testItem->maskRaise();
+
+        if (currentTestForm != nullptr) {
+            // currentTestForm->disconnect();
+            ui->vContainerLayout->removeWidget(currentTestForm);
+            currentTestForm->deleteLater();
+            currentTestForm = nullptr;
+        }
+    }
 
     for(i=0; i<count; i++) {
         TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
@@ -115,9 +124,14 @@ void MainWindow::startTestGo()
             testItem->setSelected(true);
             testItem->maskLower();
             qDebug() << "startTestGo " << testItem->m_info.title;
-            ui->stackedWidget->setCurrentWidget(testItem->m_info.pTestForm);
             ui->listWidget->setCurrentRow(i);
-            testItem->m_info.pTestForm->startTest();
+
+            currentTestForm = testTable[i].formFactory(this);
+            if (currentTestForm != nullptr) {
+                ui->vContainerLayout->addWidget(currentTestForm);
+                connect(currentTestForm,  &TestForm::setResult, testItem, &TestItem::setResult);
+                currentTestForm->startTest();
+            }
             break;
         }
     }
@@ -137,16 +151,24 @@ void MainWindow::stopTestGo()
             testItem->setSelected(false);
             testItem->maskRaise();
             qDebug() << "stopTestGo " << testItem->m_info.title;
-            QEventLoop loop;
-            connect(testItem->m_info.pTestForm, &TestForm::readyToBeDeleted, &loop, &QEventLoop::quit);
-            testItem->m_info.pTestForm->prepareClose();
-            loop.exec();
+
+            if (currentTestForm != nullptr) {
+                QEventLoop loop;
+                connect(currentTestForm, &TestForm::readyToBeDeleted, &loop, &QEventLoop::quit);
+                currentTestForm->prepareClose();
+                loop.exec();
+            }
             break;
         }
     }
 
     ui->listWidget->setCurrentRow(-1);  // 移除當前的itme focus
-    ui->stackedWidget->setCurrentIndex(0); // it point blank widget;
+    if (currentTestForm != nullptr) {
+        // currentTestForm->disconnect();
+        ui->vContainerLayout->removeWidget(currentTestForm);
+        currentTestForm->deleteLater();
+        currentTestForm = nullptr;
+    }
 
     editItems(true);
 }
@@ -155,7 +177,7 @@ void MainWindow::editItems(bool enable)
 {
     int count = ui->listWidget->count();
     for(int i=0; i<count; i++) {
-        TestItem* testItem = qobject_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
+        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
 
         if (testItem) { testItem->setCheckBoxEnabled(enable); }
     }
@@ -226,32 +248,46 @@ void MainWindow::movetoNextItem()
     previousItem->maskRaise();
     qDebug() << "pPreviousItem " << previousItem->m_info.title;
 
-    // 使用 Qt::SingleShotConnection (Qt 6+) 確保只觸發一次，並避免阻塞主執行緒
-    connect(previousItem->m_info.pTestForm, &TestForm::readyToBeDeleted, this, [this, index]() {
+    if (currentTestForm != nullptr) {
+        // 使用 Qt::SingleShotConnection (Qt 6+) 確保只觸發一次，並避免阻塞主執行緒
+        connect(currentTestForm, &TestForm::readyToBeDeleted, this, [this, index]() {
 
-        int count = ui->listWidget->count();
-        int i;
-        for (i=index+1; i<count; i++) {
-            TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
+            int count = ui->listWidget->count();
+            int i;
+            for (i=index+1; i<count; i++) {
+                TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
 
-            if (testItem && testItem->isChecked()) {
-                testItem->setSelected(true);
-                testItem->maskLower();
-                qDebug() << "pCurrentItem " << testItem->m_info.title;
-                ui->stackedWidget->setCurrentWidget(testItem->m_info.pTestForm);
-                ui->listWidget->setCurrentRow(i);
-                testItem->m_info.pTestForm->startTest();
-                break;
+                if (testItem && testItem->isChecked()) {
+                    testItem->setSelected(true);
+                    testItem->maskLower();
+                    qDebug() << "pCurrentItem " << testItem->m_info.title;
+                    ui->listWidget->setCurrentRow(i);
+
+                    if (currentTestForm != nullptr) {
+                        // currentTestForm->disconnect();
+                        ui->vContainerLayout->removeWidget(currentTestForm);
+                        currentTestForm->deleteLater();
+                        currentTestForm = nullptr;
+                    }
+
+                    currentTestForm = testTable[i].formFactory(this);
+                    if (currentTestForm != nullptr) {
+                        ui->vContainerLayout->addWidget(currentTestForm);
+                        connect(currentTestForm,  &TestForm::setResult, testItem, &TestItem::setResult);
+                        currentTestForm->startTest();
+                    }
+                    break;
+                }
             }
-        }
 
-        if(i>=count) {
-            stopTestGo();
-            checkAllResult();
-        }
+            if(i>=count) {
+                stopTestGo();
+                checkAllResult();
+            }
 
-    }, Qt::SingleShotConnection);
-    previousItem->m_info.pTestForm->prepareClose();
+        }, Qt::SingleShotConnection);
+        currentTestForm->prepareClose();
+    }
 }
 
 void MainWindow::onCheckAllClicked(bool checked)
@@ -306,14 +342,13 @@ void MainWindow::showErrorMessageBox(QString str)
     return;
 }
 
-void MainWindow::creatTestItemDefCfg(QString path, TEST_INFO *pInfo, int Count)
+void MainWindow::creatTestItemDefCfg(const QString& path, const std::vector<TEST_INFO>& infoList)
 {
     QSettings settings(path,QSettings::IniFormat);
 
     settings.beginGroup("item");
-    for (int i=0; i<Count; i++)
-    {
-        settings.setValue(pInfo[i].iniKey, 1);
+    for (const auto& info : infoList) {
+        settings.setValue(info.iniKey, 1);
     }
     settings.endGroup();
 }

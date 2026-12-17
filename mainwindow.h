@@ -2,7 +2,6 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
-#include <QListWidgetItem>
 #include "testitem.h"
 
 QT_BEGIN_NAMESPACE
@@ -35,7 +34,7 @@ private slots:
 
 private:
     void        showErrorMessageBox(QString str);
-    void        creatTestItemDefCfg(QString path, TEST_INFO *pInfo, int Count);
+    void        creatTestItemDefCfg(const QString& path, const std::vector<TEST_INFO>& infoList);
     void        saveTestItemCfg();
     QString     getCVSFilePath(bool tempFile = false);
     void        writeCVSFile(bool result);
@@ -45,5 +44,8 @@ private:
     QString         qCVSPath;
     QString         saveCurrent;  // device current
     QString         saveVoltage;  // device voltage
+
+    std::vector<TEST_INFO> testTable;
+    TestForm *currentTestForm = nullptr;
 };
 #endif // MAINWINDOW_H
