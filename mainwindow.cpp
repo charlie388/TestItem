@@ -189,9 +189,9 @@ void MainWindow::checkAllResult()
 void MainWindow::testResult(bool result)
 {
     // add result item
-    // ui->resultwidget->addResultItem(QDateTime::currentDateTime().toString("yyyy/MM/dd hh:mm:ss"),
-    //                                 ui->serialno_value->text(),
-    //                                 result);
+    ui->resultwidget->addResultItem(QDateTime::currentDateTime().toString("yyyy/MM/dd hh:mm:ss"),
+                                    /*ui->serialno_value->text(),*/ QString("A123456789012"),
+                                    result);
 
     writeCVSFile(result);
 

@@ -11,6 +11,8 @@ qt_add_executable(TestItem
     main.cpp
     mainwindow.h mainwindow.cpp mainwindow.ui
     testitem.h testitem.cpp testitem.ui
+    resultlistwidget.h resultlistwidget.cpp resultlistwidget.ui
+    resultitem.h resultitem.cpp resultitem.ui
     testform/testform.h
     testform/testform01.h testform/testform01.cpp testform/testform01.ui
     testform/testform02.h testform/testform02.cpp testform/testform02.ui
