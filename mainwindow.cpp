@@ -1,10 +1,12 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
-#include <QMessageBox>
-#include <QFile>
+#include <QTimer>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QFileInfo>
 #include <QDir>
-#include <QSettings>
-#include "testitem.h"
+#include <QFile>
+#include <QJsonDocument>
 #include "testform/testform01.h"
 #include "testform/testform02.h"
 #include "testform/testform03.h"
@@ -22,111 +24,105 @@ MainWindow::MainWindow(QWidget *parent)
         startTestGo();
     });
     connect(ui->checkAll, &QCheckBox::clicked, this, &MainWindow::onCheckAllClicked);
+    connect(ui->actionTestItemCook, &QAction::triggered, this, &MainWindow::onActionTestItemCookTriggered);
     strMode = "demo";
 
-/**************************** Test Item Setting Start ***********************************************/
+    /**************************** Test Item Setting Start ***********************************************/
+    model = new ReorderableStandardItemModel(ui->listView);
+    ui->listView->setModel(model);
 
     // 若是testForm有emit setResult(E_PASS) or setResult(E_NG)，就是E_AUTO。反之則為E_MANUAL
-    testTable =
-        {
-            { E_MANUAL, tr("item01"), tr("test item 01"), [](QWidget *parent) -> TestForm* { return new TestForm01(parent); }},
-            { E_AUTO,   tr("item02"), tr("test item 02"), [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
-            { E_MANUAL, tr("item03"), tr("test item 03"), [](QWidget *parent) -> TestForm* { return new TestForm03(parent); }},
-            { E_AUTO,   tr("item04"), tr("test item 04"), [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
-        };
+    // title 每項要唯一，不然存檔會亂掉
+    testTable = {
+        new TEST_INFO{false, true, "TestItem01", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
+        new TEST_INFO{false, true, "TestItem02", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
+        new TEST_INFO{false, true, "TestItem03", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
+        new TEST_INFO{false, true, "TestItem04", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
+        new TEST_INFO{false, true, "TestItem05", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
+        new TEST_INFO{false, true, "TestItem06", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
+        new TEST_INFO{false, true, "TestItem07", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
+        new TEST_INFO{false, true, "TestItem08", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
+        new TEST_INFO{false, true, "TestItem09", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
+        new TEST_INFO{false, true, "TestItem10", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
+        new TEST_INFO{false, true, "TestItem11", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
+        new TEST_INFO{false, true, "TestItem12", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
+        new TEST_INFO{false, true, "TestItem13", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
+        new TEST_INFO{false, true, "TestItem14", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
+        new TEST_INFO{false, true, "TestItem15", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
+        new TEST_INFO{false, true, "TestItem16", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
+        new TEST_INFO{false, true, "TestItem17", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
+        new TEST_INFO{false, true, "TestItem18", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
+        new TEST_INFO{false, true, "TestItem19", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
+        new TEST_INFO{false, true, "TestItem20", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
+    };
 
-    QString cfgPath = QApplication::applicationDirPath();
-    cfgPath += "/cfg/testitem.ini";
-
-    if (!QFile::exists(cfgPath))
-        creatTestItemDefCfg(cfgPath, testTable);
-
-    QSettings settings(cfgPath, QSettings::IniFormat);
-    settings.beginGroup("item");
-    for (int i = 0; i < testTable.size(); i++) {
-
-        //check iniKey only contain alphabetic and number.
-        QString iniKey = testTable[i].iniKey;
-        static const QRegularExpression re("[^a-zA-Z0-9]");
-        iniKey.remove(re);
-        testTable[i].iniKey = iniKey;
-
-        TestItem *pItem =  new TestItem(this);
-        pItem->setTestInfo(testTable[i]);
-
-        if (settings.value(pItem->m_info.iniKey).toInt()) {
-            pItem->setChecked(true);
-        } else {
-            pItem->setChecked(false);
+    saveTableTitle.clear();
+    saveTableTitle.reserve(testTable.size());
+    for (const TEST_INFO *info : std::as_const(testTable)) {
+        if (info != nullptr) {
+            saveTableTitle.append(info->title);
         }
-
-        QListWidgetItem *item = new QListWidgetItem;
-        item->setSizeHint(pItem->size());
-
-        ui->listWidget->addItem(item);
-        ui->listWidget->setItemWidget(item, pItem);
-
-        connect(pItem, &TestItem::movetoNextItem, this, &MainWindow::movetoNextItem);
-        connect(pItem, &TestItem::processPartialChcek, this, &MainWindow::processPartialChcek);
     }
-    settings.endGroup();
 
-    processPartialChcek();
-    editItems(true);
+    loadTestConfig(QCoreApplication::applicationDirPath() + "/cfg/testitem.json");
 
-    ui->listWidget->setCurrentRow(-1);  // 移除當前的itme focus
-    ui->listWidget->viewport()->installEventFilter(this);
-/**************************** Test Item Setting End   ***********************************************/
+    for (int i = 0; i < testTable.size(); ++i) {
+        auto *item = new QStandardItem();
+        item->setData(reinterpret_cast<quintptr>(testTable[i]), ReorderableStandardItemModel::DataPtrRole);
+        model->appendRow(item);
+        bindRowWidget(i);
+    }
+
+    onActionTestItemCookTriggered(false); // slot funtion, m_isCookMode=false
+    onCheckProc(testTable[0]->checked); // slot funtion
+
+    connect(model, &QAbstractItemModel::rowsInserted, this, [this]() {
+        QTimer::singleShot(0, this, [this]() {
+            for (int r = 0; r < model->rowCount(); ++r) {
+                if (!ui->listView->indexWidget(model->index(r, 0))) {
+                    qDebug() << "bindRowWidget " << r;
+                    bindRowWidget(r);
+                }
+            }
+            onActionTestItemCookTriggered(true); // slot funtion, m_isCookMode=true
+        });
+    });
+    /**************************** Test Item Setting End   ***********************************************/
     saveCurrent = QString("");  // device current
     saveVoltage = QString("");  // device voltage
 }
 
 MainWindow::~MainWindow()
 {
-    saveTestItemCfg();
+    qDeleteAll(testTable);
+    testTable.clear();
     delete ui;
 }
 
 void MainWindow::startTestGo()
 {
-    editItems(false);
-
     ui->result_value->setText("");
     int i = 0;
-    int count = ui->listWidget->count();
+    int count = model->rowCount();
 
-    for (i=0; i<count; i++)
-    {
-        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
-
-        if (testItem) { testItem->clearResult(); }
-    }
-
-    // in cass reenter startTestGo() before finish
-    if (currentTestForm != nullptr) {
-        int index = ui->listWidget->currentRow();
-        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(index)));
-        testItem->setSelected(false);
-        testItem->maskRaise();
-
-        if (currentTestForm != nullptr) {
-            // currentTestForm->disconnect();
-            ui->vContainerLayout->removeWidget(currentTestForm);
-            currentTestForm->deleteLater();
-            currentTestForm = nullptr;
+    for (i=0; i<count; i++) {
+        QModelIndex idx = model->index(i, 0);
+        if (auto *testItem = qobject_cast<TestItem*>(ui->listView->indexWidget(idx))) {
+            testItem->clearResult();
         }
     }
 
     for(i=0; i<count; i++) {
-        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
+        QModelIndex idx = model->index(i, 0);
+        auto *testItem = qobject_cast<TestItem*>(ui->listView->indexWidget(idx));
 
         if (testItem && testItem->isChecked()) {
             testItem->setSelected(true);
-            testItem->maskLower();
-            qDebug() << "startTestGo " << testItem->m_info.title;
-            ui->listWidget->setCurrentRow(i);
+            ui->listView->selectionModel()->select(idx, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+            ui->listView->scrollTo(idx, QAbstractItemView::EnsureVisible);
+            qDebug() << "startTestGo " << testItem->m_info->title;
 
-            currentTestForm = testTable[i].formFactory(this);
+            currentTestForm = testTable[i]->formFactory(this);
             if (currentTestForm != nullptr) {
                 ui->vContainerLayout->addWidget(currentTestForm);
                 connect(currentTestForm,  &TestForm::setResult, testItem, &TestItem::setResult);
@@ -143,14 +139,13 @@ void MainWindow::startTestGo()
 
 void MainWindow::stopTestGo()
 {
-    int count = ui->listWidget->count();
+    int count = model->rowCount();
     for(int i=0; i<count; i++) {
-        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
-
+        QModelIndex idx = model->index(i, 0);
+        auto *testItem = qobject_cast<TestItem*>(ui->listView->indexWidget(idx));
         if (testItem && testItem->isChecked() && (testItem->getResult()==E_NONE)) {
             testItem->setSelected(false);
-            testItem->maskRaise();
-            qDebug() << "stopTestGo " << testItem->m_info.title;
+            qDebug() << "stopTestGo " << testItem->m_info->title;
 
             if (currentTestForm != nullptr) {
                 QEventLoop loop;
@@ -162,44 +157,23 @@ void MainWindow::stopTestGo()
         }
     }
 
-    ui->listWidget->setCurrentRow(-1);  // 移除當前的itme focus
+    ui->listView->clearSelection();
     if (currentTestForm != nullptr) {
-        // currentTestForm->disconnect();
         ui->vContainerLayout->removeWidget(currentTestForm);
         currentTestForm->deleteLater();
         currentTestForm = nullptr;
     }
-
-    editItems(true);
 }
 
-void MainWindow::editItems(bool enable)
-{
-    int count = ui->listWidget->count();
-    for(int i=0; i<count; i++) {
-        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
-
-        if (testItem) { testItem->setCheckBoxEnabled(enable); }
-    }
-    ui->checkAll->setEnabled(enable);
-}
 
 void MainWindow::checkAllResult()
 {
-    for (int i=0; i<ui->listWidget->count(); i++)
-    {
-        TestItem* pCurrentItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
-
-        if (pCurrentItem)
-        {
-            if (pCurrentItem->isChecked() &&
-                E_PASS != pCurrentItem->getResult())
-            {
-                ui->result_value->setStyleSheet("QLabel { background:snow; color:red; border-width: 2px; border-style: solid; border-color:LightGray;}");
-                ui->result_value->setText("NG");
-                testResult(false);
-                return;
-            }
+    for (int i=0; i<testTable.count(); i++) {
+        if(testTable[i]->checked && testTable[i]->testResult != E_PASS) {
+            ui->result_value->setStyleSheet("QLabel { background:snow; color:red; border-width: 2px; border-style: solid; border-color:LightGray;}");
+            ui->result_value->setText("NG");
+            testResult(false);
+            return;
         }
     }
 
@@ -218,59 +192,129 @@ void MainWindow::testResult(bool result)
     writeCVSFile(result);
 
     // startTest();
-}
-
-// protected:
-
-bool MainWindow::eventFilter(QObject *obj, QEvent *event)
-{
-    if (obj == ui->listWidget->viewport()) {
-        switch (event->type()) {
-        // case QEvent::Wheel:               // 攔截滾輪
-        case QEvent::MouseButtonPress:    // 攔截滑鼠按下（防止設定 currentItem）
-        case QEvent::MouseButtonDblClick: // 攔截滑鼠雙擊
-        case QEvent::MouseMove:           // 攔截滑鼠按住拖曳（防止切換 currentItem）
-            return true; // 直接吃掉事件，不讓 QListWidget 處理
-        default:
-            break;
-        }
-    }
-    return QWidget::eventFilter(obj, event);
+    stopTestGo();
 }
 
 //private slots:
 
-void MainWindow::movetoNextItem()
+void MainWindow::onActionTestItemCookTriggered(bool checked)
 {
-    int index = ui->listWidget->currentRow();
-    TestItem* previousItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(index)));
-    previousItem->setSelected(false);
-    previousItem->maskRaise();
-    qDebug() << "pPreviousItem " << previousItem->m_info.title;
+    m_isCookMode = checked;
+
+    ui->listView->setDragDropMode(QAbstractItemView::InternalMove);
+    ui->listView->setDefaultDropAction(Qt::MoveAction);
+
+    ui->listView->setSelectionMode(checked ? QAbstractItemView::SingleSelection
+                                           : QAbstractItemView::NoSelection);
+
+    ui->listView->setDragEnabled(checked);
+    ui->listView->setAcceptDrops(checked);
+    ui->listView->setDropIndicatorShown(checked);
+
+    ui->listView->setFocusPolicy(Qt::NoFocus); // 關閉焦點，防止出現虛線框
+    if (checked) {
+        ui->listView->setStyleSheet(
+            "QListView::item:selected { background: transparent; }"
+            "QListView::disabled:hover {background: transparent;}"
+            "QListView::item:!selected:hover {background: transparent;}"
+            "QListView::item:disabled {background: transparent;}"
+        );
+    } else {
+        ui->listView->setStyleSheet(
+            "QListView::item:selected {background: LightSkyBlue;}"
+            "QListView::disabled:hover {background: transparent;}"
+            "QListView::item:!selected:hover {background: transparent;}"
+            "QListView::item:disabled {background: transparent;}"
+        );
+
+        QList<TEST_INFO*> syncedTable;
+        syncedTable.reserve(model->rowCount());
+
+        for (int r = 0; r < model->rowCount(); ++r) {
+            QModelIndex idx = model->index(r, 0);
+            quintptr ptrVal = idx.data(ReorderableStandardItemModel::DataPtrRole).value<quintptr>();
+            if (auto *info = reinterpret_cast<TEST_INFO*>(ptrVal)) {
+                // info->checkBoxEnabled = false;
+                syncedTable.append(info);
+            }
+        }
+        testTable = std::move(syncedTable);
+
+        QString configPath = QCoreApplication::applicationDirPath() + "/cfg/testitem.json";
+        saveTestConfig(configPath);
+
+        ui->listView->clearSelection();
+    }
+
+    ui->pbStartTest->setDisabled(checked);
+    ui->pbStopTest->setDisabled(checked);
+    ui->checkAll->setEnabled(checked);
+    for (int r = 0; r < model->rowCount(); ++r) {
+        QModelIndex idx = model->index(r, 0);
+        if (auto *testItem = qobject_cast<TestItem*>(ui->listView->indexWidget(idx))) {
+            testItem->setCheckBoxEnabled(checked);
+        }
+    }
+}
+
+void MainWindow::onCheckAllClicked(bool checked)
+{
+    Qt::CheckState state = Qt::Checked;
+    if(checked) {
+        state = Qt::Checked;
+    } else {
+        state = Qt::Unchecked;
+    }
+
+    for (int r = 0; r < model->rowCount(); ++r) {
+        QModelIndex idx = model->index(r, 0);
+        if (auto *testItem = qobject_cast<TestItem*>(ui->listView->indexWidget(idx))) {
+            testItem->setChecked(checked);
+        }
+    }
+
+    ui->checkAll->setCheckState(state);
+}
+
+void MainWindow::onMovetoNextItem(TEST_RESULT result)
+{
+    int currentRow = -1;
+    for (int r = 0; r < model->rowCount(); ++r) {
+        if (ui->listView->indexWidget(model->index(r, 0)) == sender()) {
+            currentRow = r;
+            break;
+        }
+    }
+    QModelIndex idx = model->index(currentRow, 0);
+    if (auto *testItem = qobject_cast<TestItem*>(ui->listView->indexWidget(idx))) {
+        testItem->setSelected(false);
+    }
+    qDebug() << "pPreviousItem " << testTable[currentRow]->title;
 
     if (currentTestForm != nullptr) {
         // 使用 Qt::SingleShotConnection (Qt 6+) 確保只觸發一次，並避免阻塞主執行緒
-        connect(currentTestForm, &TestForm::readyToBeDeleted, this, [this, index]() {
+        connect(currentTestForm, &TestForm::readyToBeDeleted, this, [this, currentRow]() {
 
-            int count = ui->listWidget->count();
+            int count = model->rowCount();
             int i;
-            for (i=index+1; i<count; i++) {
-                TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
-
-                if (testItem && testItem->isChecked()) {
-                    testItem->setSelected(true);
-                    testItem->maskLower();
-                    qDebug() << "pCurrentItem " << testItem->m_info.title;
-                    ui->listWidget->setCurrentRow(i);
+            for (i=currentRow+1; i<count; i++) {
+                if (testTable[i]->checked) {
+                    QModelIndex idx = model->index(i, 0);
+                    auto *testItem = qobject_cast<TestItem*>(ui->listView->indexWidget(idx));
+                    if (testItem) {
+                        testItem->setSelected(true);
+                        ui->listView->selectionModel()->select(idx, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+                        ui->listView->scrollTo(idx, QAbstractItemView::EnsureVisible);
+                    }
+                    qDebug() << "pCurrentItem " << testTable[i]->title;
 
                     if (currentTestForm != nullptr) {
-                        // currentTestForm->disconnect();
                         ui->vContainerLayout->removeWidget(currentTestForm);
                         currentTestForm->deleteLater();
                         currentTestForm = nullptr;
                     }
 
-                    currentTestForm = testTable[i].formFactory(this);
+                    currentTestForm = testTable[i]->formFactory(this);
                     if (currentTestForm != nullptr) {
                         ui->vContainerLayout->addWidget(currentTestForm);
                         connect(currentTestForm,  &TestForm::setResult, testItem, &TestItem::setResult);
@@ -290,85 +334,119 @@ void MainWindow::movetoNextItem()
     }
 }
 
-void MainWindow::onCheckAllClicked(bool checked)
+void MainWindow::onCheckProc(bool isChecked)
 {
-    Qt::CheckState state = Qt::Checked;
-    if(checked) {
-        state = Qt::Checked;
-    } else {
-        state = Qt::Unchecked;
-    }
+    if (testTable.isEmpty()) return;
 
-    for (int i=0; i< ui->listWidget->count(); i++)
-    {
-        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
-        if (testItem) { testItem->setChecked(state); }
-    }
+    QSignalBlocker blocker(ui->checkAll); // 暫時阻斷信號，避免觸發 stateChanged
 
-    ui->checkAll->setCheckState(state);
-}
-
-void MainWindow::processPartialChcek()
-{
-    TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(0)));
-    bool checkState = testItem->isChecked();
-    int i = 0;
-    for (i=0; i< ui->listWidget->count(); i++) {
-        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
-        if(checkState != testItem->isChecked()) {
-            ui->checkAll->setCheckState(Qt::PartiallyChecked);
+    bool allSame = true;
+    for (int i = 0; i < testTable.count(); ++i) {
+        if (testTable[i]->checked != isChecked) {
+            allSame = false;
             break;
         }
     }
-    if(i == ui->listWidget->count()) {
-        if(checkState == true) {
-            ui->checkAll->setCheckState(Qt::Checked);
-        } else {
-            ui->checkAll->setCheckState(Qt::Unchecked);
-        }
+
+    if (!allSame) {
+        ui->checkAll->setCheckState(Qt::PartiallyChecked);
+    } else {
+        ui->checkAll->setCheckState(isChecked ? Qt::Checked : Qt::Unchecked);
     }
 }
 
 //private:
 
-void MainWindow::showErrorMessageBox(QString str)
+void MainWindow::bindRowWidget(int row)
 {
-    QMessageBox msgBox;
-    msgBox.setWindowTitle(tr("訊息"));
-    msgBox.setText(str);
-    msgBox.setStandardButtons(QMessageBox::Ok);
-    msgBox.exec();
+    QModelIndex idx = model->index(row, 0);
+    if (!idx.isValid()) return;
 
-    return;
+    quintptr ptrVal = idx.data(ReorderableStandardItemModel::DataPtrRole).value<quintptr>();
+    auto *testInfo = reinterpret_cast<TEST_INFO*>(ptrVal);
+    if (!testInfo) return;
+
+    auto *testItem = new TestItem();
+    testItem->setTestInfo(testInfo);
+    testItem->setChecked(testInfo->checked);
+    testItem->setResult(testInfo->testResult);
+    // testItem->setSelected(true); //test
+    // testItem->maskLower();       //test
+
+    model->setData(idx, QSize(0, 60), Qt::SizeHintRole);
+    ui->listView->setIndexWidget(idx, testItem);
+
+    connect(testItem, &TestItem::movetoNextItem, this, &MainWindow::onMovetoNextItem);
+    connect(testItem, &TestItem::checkProc, this, &MainWindow::onCheckProc);
 }
 
-void MainWindow::creatTestItemDefCfg(const QString& path, const std::vector<TEST_INFO>& infoList)
+void MainWindow::saveTestConfig(const QString &filePath)
 {
-    QSettings settings(path,QSettings::IniFormat);
+    QJsonArray itemArray;
 
-    settings.beginGroup("item");
-    for (const auto& info : infoList) {
-        settings.setValue(info.iniKey, 1);
+    // 務必依照 model 目前的列順序讀取，才能抓到拖曳後的最新順序
+    for (int r = 0; r < model->rowCount(); ++r) {
+        QModelIndex idx = model->index(r, 0);
+        quintptr ptrVal = idx.data(ReorderableStandardItemModel::DataPtrRole).value<quintptr>();
+        auto *testInfo = reinterpret_cast<TEST_INFO*>(ptrVal);
+        if (!testInfo) continue;
+
+        QJsonObject obj;
+        obj["title"] = testInfo->title;       // 作為識別項目的 Key
+        obj["checked"] = testInfo->checked;   // 儲存是否勾選 (Enable)
+        itemArray.append(obj);
     }
-    settings.endGroup();
-}
 
-void MainWindow::saveTestItemCfg()
-{
-    QString cfgPath = QApplication::applicationDirPath();
-    cfgPath += "/cfg/testitem.ini";
-
-    QSettings settings(cfgPath, QSettings::IniFormat);
-
-    settings.beginGroup("item");
-    for (int i=0; i<ui->listWidget->count(); i++)
-    {
-        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
-        if (testItem) {
-            settings.setValue(testItem->m_info.iniKey, (int)testItem->isChecked());
+    QFileInfo fileInfo(filePath);
+    QDir dir = fileInfo.dir();
+    if (!dir.exists()) {
+        if (!dir.mkpath(".")) {
+            qWarning() << "無法建立目錄:" << dir.absolutePath();
         }
     }
-    settings.endGroup();
+
+    QFile file(filePath);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.write(QJsonDocument(itemArray).toJson(QJsonDocument::Indented));
+        file.close();
+        qDebug() << "測試項目設定已儲存至:" << filePath;
+    } else {
+        qWarning() << "無法寫入設定檔:" << filePath;
+    }
+}
+
+void MainWindow::loadTestConfig(const QString &filePath)
+{
+    QFile file(filePath);
+    if (!file.exists() || !file.open(QIODevice::ReadOnly)) {
+        return; // 第一次啟動還沒有設定檔時，維持預設順序
+    }
+
+    QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    file.close();
+    if (!doc.isArray()) return;
+
+    QJsonArray itemArray = doc.array();
+    QList<TEST_INFO*> reorderedTable;
+
+    // 依照設定檔的順序重新排列 testTable
+    for (const QJsonValue &val : std::as_const(itemArray)) {
+        QJsonObject obj = val.toObject();
+        QString savedTitle = obj["title"].toString();
+        bool savedChecked = obj["checked"].toBool(true);
+
+        for (int i = 0; i < testTable.size(); ++i) {
+            if (testTable[i]->title == savedTitle) {
+                testTable[i]->checked = savedChecked;
+                reorderedTable.append(testTable.takeAt(i));
+                break;
+            }
+        }
+    }
+
+    // 若未來程式版本新增了測試項目（不在舊設定檔內），補在最後面避免遺漏
+    reorderedTable.append(testTable);
+    testTable = reorderedTable;
 }
 
 QString MainWindow::getCVSFilePath(bool tempFile /*= false*/)
@@ -412,7 +490,7 @@ void MainWindow::writeCVSFile(bool result)
 
     if (!file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
     {
-        showErrorMessageBox(tr("Can not write cvs file"));
+        qWarning() << "Can not write cvs file";
         return;
     }
 
@@ -428,11 +506,9 @@ void MainWindow::writeCVSFile(bool result)
         out << "current,";
         // out << "4G Signal,";
 
-        for (int i=0; i<ui->listWidget->count(); i++)
-        {
-            TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
-            out << testItem->m_info.title;
-            if (ui->listWidget->count() > i+1)
+        for (int i=0; i<saveTableTitle.count(); i++) {
+            out << saveTableTitle[i];
+            if (testTable.count() > i+1)
                 out << ",";
         }
         out << "\n";
@@ -446,19 +522,33 @@ void MainWindow::writeCVSFile(bool result)
     out << saveCurrent << ",";
     // out << ui->signal_value->text() << ",";
 
-    for (int i=0; i<ui->listWidget->count(); i++)
-    {
-        TestItem* testItem = dynamic_cast<TestItem*>(ui->listWidget->itemWidget(ui->listWidget->item(i)));
+    QHash<QString, const TEST_INFO*> testMap;
+    testMap.reserve(testTable.size());
+    for (const TEST_INFO *info : std::as_const(testTable)) {
+        if (info != nullptr) {
+            testMap.insert(info->title, info);
+        }
+    }
 
-        if(testItem->getResult() == E_PASS) {
-            out << "V";
-        } else if(testItem->getResult() == E_NG) {
-            out << "X";
+    for (int i = 0; i < saveTableTitle.count(); ++i) {
+        const TEST_INFO *info = testMap.value(saveTableTitle[i], nullptr);
+
+        if (info != nullptr) {
+            if (info->testResult == E_PASS) {
+                out << "V";
+            } else if (info->testResult == E_NG) {
+                out << "X";
+            } else {
+                out << "N/A";
+            }
         } else {
+            // 若 testTable 中找不到對應的 title，預設輸出 N/A
             out << "N/A";
         }
-        if (ui->listWidget->count() > i+1)
+
+        if (i + 1 < saveTableTitle.count()) {
             out << ",";
+        }
     }
     out << "\n";
 

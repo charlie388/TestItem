@@ -6,6 +6,9 @@ TestItem::TestItem(QWidget *parent)
     , ui(new Ui::TestItem)
 {
     ui->setupUi(this);
+    connect(ui->checkBox, &QCheckBox::clicked, this, &TestItem::onCheckBoxClicked);
+    connect(ui->pass_Button, &QPushButton::clicked, this, &TestItem::onPass_ButtonClicked);
+    connect(ui->ng_Button, &QPushButton::clicked, this, &TestItem::onNg_ButtonClicked);
 }
 
 TestItem::~TestItem()
@@ -15,7 +18,11 @@ TestItem::~TestItem()
 
 void TestItem::setCheckBoxEnabled(bool enable)
 {
+    m_info->checkBoxEnabled = enable;
     ui->checkBox->setEnabled(enable);
+
+    if(enable) { ui->mask_Label->raise(); }
+    else { ui->mask_Label->lower(); }
 }
 
 bool TestItem::isChecked()
@@ -25,29 +32,30 @@ bool TestItem::isChecked()
 
 void TestItem::setChecked(bool bCheck)
 {
+    m_info->checked = bCheck;
     ui->checkBox->setChecked(bCheck);
 }
 
-void TestItem::setTestInfo(TEST_INFO &info)
+void TestItem::setTestInfo(TEST_INFO *info)
 {
     m_info = info;
-    ui->title->setText(m_info.title);
+    ui->title->setText(m_info->title);
 
-    if (m_info.testWay == E_AUTO) {
+    if (m_info->testWay == E_AUTO) {
         ui->pass_Button->setEnabled(false);
         ui->pass_Button->hide();
     }
-    else if (m_info.testWay == E_MANUAL) {
+    else if (m_info->testWay == E_MANUAL) {
         ui->judge->hide();
     }
 }
 
 void TestItem::setSelected(bool select)
 {
-    if(m_info.testWay == E_AUTO) {
+    if(m_info->testWay == E_AUTO) {
         ui->judge->setEnabled(select);
     }
-    else if (m_info.testWay == E_MANUAL) {
+    else if (m_info->testWay == E_MANUAL) {
         ui->pass_Button->setEnabled(select);
     }
 
@@ -56,58 +64,47 @@ void TestItem::setSelected(bool select)
 
 void TestItem::setResult(TEST_RESULT result)
 {
-    m_result = result;
-
     if (ui->checkBox->isChecked())
     {
-        if (E_NG == result)
-        {
+        if (result == E_NG) {
             ui->result->setText(tr("NG"));
             ui->result->setStyleSheet("QLabel {color: red; background-color: transparent; } ");
-        }
-        else
-        {
+        } else if(result == E_PASS) {
             ui->result->setText(tr("PASS"));
             ui->result->setStyleSheet("QLabel {color: green; background-color: transparent; } ");
+        } else {
+            ui->result->setText(tr(""));
+            ui->result->setStyleSheet("");
         }
     }
 
-    emit movetoNextItem();
+    m_info->testResult = result;
+    emit movetoNextItem(result);
 }
 
 void TestItem::clearResult()
 {
-    m_result = E_NONE;
+    m_info->testResult = E_NONE;
     ui->result->setText("");
 }
 
 TEST_RESULT TestItem::getResult()
 {
-    return m_result;
+    return m_info->testResult;
 }
 
-void TestItem::maskRaise()
-{
-    ui->mask_Button->raise();
-}
-
-void TestItem::maskLower()
-{
-    ui->mask_Button->lower();
-}
-
-void TestItem::on_ng_Button_clicked()
+void TestItem::onNg_ButtonClicked()
 {
     setResult(E_NG);
 }
 
-void TestItem::on_pass_Button_clicked()
+void TestItem::onPass_ButtonClicked()
 {
     setResult(E_PASS);
 }
 
-void TestItem::on_checkBox_clicked(bool checked)
+void TestItem::onCheckBoxClicked(bool checked)
 {
-    emit processPartialChcek();
+    m_info->checked = checked;
+    emit checkProc(checked);
 }
-

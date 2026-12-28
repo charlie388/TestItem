@@ -2,7 +2,31 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include <QStandardItemModel>
 #include "testitem.h"
+
+class ReorderableStandardItemModel : public QStandardItemModel {
+public:
+    enum CustomRole {
+        DataPtrRole = Qt::UserRole + 1
+    };
+
+    using QStandardItemModel::QStandardItemModel;
+
+    Qt::ItemFlags flags(const QModelIndex &index) const override {
+        Qt::ItemFlags defaultFlags = QStandardItemModel::flags(index);
+        if (index.isValid()) {
+            // 允許拖起，但不允許直接疊在別的項目上（避免合併覆蓋）
+            return (defaultFlags | Qt::ItemIsDragEnabled) & ~Qt::ItemIsDropEnabled;
+        }
+        // 只允許放在項目之間的縫隙
+        return defaultFlags | Qt::ItemIsDropEnabled;
+    }
+
+    Qt::DropActions supportedDropActions() const override {
+        return Qt::MoveAction;
+    }
+};
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -20,24 +44,21 @@ public:
 
     void startTestGo();
     void stopTestGo();
-    void editItems(bool enable);
     void checkAllResult();
     void testResult(bool result);
 
-protected:
-    bool eventFilter(QObject *obj, QEvent *event) override;
-
 private slots:
-    void movetoNextItem();
+    void onActionTestItemCookTriggered(bool checked);
     void onCheckAllClicked(bool checked);
-    void processPartialChcek();
+    void onMovetoNextItem(TEST_RESULT result);
+    void onCheckProc(bool isChecked);
 
 private:
-    void        showErrorMessageBox(QString str);
-    void        creatTestItemDefCfg(const QString& path, const std::vector<TEST_INFO>& infoList);
-    void        saveTestItemCfg();
-    QString     getCVSFilePath(bool tempFile = false);
-    void        writeCVSFile(bool result);
+    void    bindRowWidget(int row);
+    void    saveTestConfig(const QString &filePath);
+    void    loadTestConfig(const QString &filePath);
+    QString getCVSFilePath(bool tempFile = false);
+    void    writeCVSFile(bool result);
 
     Ui::MainWindow *ui;
     QString         strMode;
@@ -45,7 +66,10 @@ private:
     QString         saveCurrent;  // device current
     QString         saveVoltage;  // device voltage
 
-    std::vector<TEST_INFO> testTable;
+    QList<TEST_INFO*> testTable;
+    QList<QString>    saveTableTitle;
     TestForm *currentTestForm = nullptr;
+    ReorderableStandardItemModel *model;
+    bool m_isCookMode = false; // 記錄目前是否允許操作 listView
 };
 #endif // MAINWINDOW_H
