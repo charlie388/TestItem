@@ -90,6 +90,10 @@ MainWindow::MainWindow(QWidget *parent)
     /**************************** Test Item Setting End   ***********************************************/
     saveCurrent = QString("");  // device current
     saveVoltage = QString("");  // device voltage
+
+    infoForm.setNotice("Test is Ready");
+    ui->vContainerLayout->addWidget(&infoForm);
+    infoForm.show();
 }
 
 MainWindow::~MainWindow()
@@ -112,6 +116,8 @@ void MainWindow::startTestGo()
         }
     }
 
+    ui->vContainerLayout->removeWidget(&infoForm);
+    infoForm.hide();
     for(i=0; i<count; i++) {
         QModelIndex idx = model->index(i, 0);
         auto *testItem = qobject_cast<TestItem*>(ui->listView->indexWidget(idx));
@@ -163,6 +169,10 @@ void MainWindow::stopTestGo()
         currentTestForm->deleteLater();
         currentTestForm = nullptr;
     }
+
+    infoForm.setNotice("Test was Finished");
+    ui->vContainerLayout->addWidget(&infoForm);
+    infoForm.show();
 }
 
 

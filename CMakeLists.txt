@@ -20,6 +20,7 @@ qt_add_executable(TestItem
     testform/testform04.h testform/testform04.cpp testform/testform04.ui
     resource.qrc
     factory_format.h
+    testform/infoform.cpp testform/infoform.h testform/infoform.ui
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE  ${CMAKE_CURRENT_SOURCE_DIR}

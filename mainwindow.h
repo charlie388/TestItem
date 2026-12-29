@@ -4,6 +4,7 @@
 #include <QMainWindow>
 #include <QStandardItemModel>
 #include "testitem.h"
+#include "testform/infoform.h"
 
 class ReorderableStandardItemModel : public QStandardItemModel {
 public:
@@ -46,6 +47,7 @@ public:
     void stopTestGo();
     void checkAllResult();
     void testResult(bool result);
+    InfoForm infoForm;
 
 private slots:
     void onActionTestItemCookTriggered(bool checked);
