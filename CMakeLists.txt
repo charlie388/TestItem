@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.19)
 project(TestItem LANGUAGES CXX)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets SerialPort)
 
 qt_standard_project_setup()
 
@@ -10,7 +10,7 @@ qt_add_executable(TestItem
     WIN32 MACOSX_BUNDLE
     main.cpp
     mainwindow.h mainwindow.cpp mainwindow.ui
-    testitem.h testitem.cpp testitem.ui
+    TestItem.h TestItem.cpp TestItem.ui
     resultlistwidget.h resultlistwidget.cpp resultlistwidget.ui
     resultitem.h resultitem.cpp resultitem.ui
     testform/testform.h
@@ -21,6 +21,10 @@ qt_add_executable(TestItem
     resource.qrc
     factory_format.h
     testform/infoform.cpp testform/infoform.h testform/infoform.ui
+    config.h config.cpp
+    logindialog.cpp logindialog.h logindialog.ui
+    serialportdialog.cpp serialportdialog.h serialportdialog.ui
+    inputdeviceiddialog.cpp inputdeviceiddialog.h inputdeviceiddialog.ui
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE  ${CMAKE_CURRENT_SOURCE_DIR}
@@ -30,6 +34,7 @@ target_link_libraries(TestItem
     PRIVATE
         Qt::Core
         Qt::Widgets
+        Qt::SerialPort
 )
 
 install(TARGETS TestItem

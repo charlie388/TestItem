@@ -1,6 +1,8 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
-#include <QTimer>
+#include "serialportdialog.h"
+#include "inputdeviceiddialog.h"
+#include <QMessageBox>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QFileInfo>
@@ -17,44 +19,79 @@ MainWindow::MainWindow(QWidget *parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
-    connect(ui->pbStopTest, &QPushButton::clicked, this, [this](){
-        stopTestGo();
-    });
     connect(ui->pbStartTest, &QPushButton::clicked, this, [this](){
         startTestGo();
     });
-    connect(ui->checkAll, &QCheckBox::clicked, this, &MainWindow::onCheckAllClicked);
+    connect(ui->pbStopTest, &QPushButton::clicked, this, [this](){
+        stopTestGo();
+    });
+    connect(ui->actionSerial_Port, &QAction::triggered, this, &MainWindow::onActionSerial_PortTriggered);
     connect(ui->actionTestItemCook, &QAction::triggered, this, &MainWindow::onActionTestItemCookTriggered);
-    strMode = "demo";
+    connect(ui->actionVersion, &QAction::triggered, this, [this]() {
+        QMessageBox::about(this, "關於版本", "軟體版本："+QString::number(MAJOR_VERSION)+ "."+ \
+                                                 QString::number(MINOR_VERSION)+ "."+ \
+                                                 QString::number(BUILD_VERSION) );
+    });
+    connect(ui->actionQt_Version, &QAction::triggered, qApp, &QApplication::aboutQt);
+    connect(ui->serialno_value, &QPushButton::clicked, this, &MainWindow::onSerialno_valueClicked);
+
+    strMode = cfg.getCfgValue("user","mode");
+    this->setWindowTitle(strMode + QString(" ") + \
+                         this->windowTitle()+ " V" + QString::number(MAJOR_VERSION)+ "."+ \
+                         QString::number(MINOR_VERSION)+ "."+ \
+                         QString::number(BUILD_VERSION));
+    ui->station_value->setText(cfg.getCfgValue("user", "station"));
 
     /**************************** Test Item Setting Start ***********************************************/
+    connect(ui->checkAll, &QCheckBox::clicked, this, &MainWindow::onCheckAllClicked);
     model = new ReorderableStandardItemModel(ui->listView);
     ui->listView->setModel(model);
 
     // 若是testForm有emit setResult(E_PASS) or setResult(E_NG)，就是E_AUTO。反之則為E_MANUAL
     // title 每項要唯一，不然存檔會亂掉
     testTable = {
-        new TEST_INFO{false, true, "TestItem01", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
-        new TEST_INFO{false, true, "TestItem02", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
-        new TEST_INFO{false, true, "TestItem03", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
-        new TEST_INFO{false, true, "TestItem04", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
-        new TEST_INFO{false, true, "TestItem05", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
-        new TEST_INFO{false, true, "TestItem06", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
-        new TEST_INFO{false, true, "TestItem07", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
-        new TEST_INFO{false, true, "TestItem08", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
-        new TEST_INFO{false, true, "TestItem09", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
-        new TEST_INFO{false, true, "TestItem10", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
-        new TEST_INFO{false, true, "TestItem11", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
-        new TEST_INFO{false, true, "TestItem12", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
-        new TEST_INFO{false, true, "TestItem13", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
-        new TEST_INFO{false, true, "TestItem14", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
-        new TEST_INFO{false, true, "TestItem15", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
-        new TEST_INFO{false, true, "TestItem16", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
-        new TEST_INFO{false, true, "TestItem17", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
-        new TEST_INFO{false, true, "TestItem18", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
-        new TEST_INFO{false, true, "TestItem19", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }},
-        new TEST_INFO{false, true, "TestItem20", E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }},
-    };
+        new TEST_INFO{false, true, tr("輸入電源 / ACC ON"),              E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //01
+        new TEST_INFO{false, true, tr("耗電流"),                         E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //02
+        new TEST_INFO{false, true, tr("版本資訊"),                       E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //03
+        new TEST_INFO{false, true, tr("系統/語言/時區設定"),               E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //04
+        new TEST_INFO{false, true, tr("MAC碼比對"),                      E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //05
+        new TEST_INFO{false, true, tr("ACC OFF"),                       E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //06
+        new TEST_INFO{false, true, tr("攝影機Live影像/聲音"),              E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //07
+        new TEST_INFO{false, true, tr("SOC編解碼影像/聲音"),               E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //08
+        new TEST_INFO{false, true, tr("輸出影像(VGA/CVBS/AHD)"),          E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //09
+        new TEST_INFO{false, true, tr("SSD 1 讀寫"),                     E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //10
+        new TEST_INFO{false, true, tr("SSD 2 讀寫"),                     E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //11
+        new TEST_INFO{false, true, tr("SD 讀寫"),                        E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //12
+        new TEST_INFO{false, true, tr("USB 前 讀寫"),                     E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //13
+        new TEST_INFO{false, true, tr("USB 後上 讀寫"),                   E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //14
+        new TEST_INFO{false, true, tr("USB 後下 讀寫"),                   E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //15
+        new TEST_INFO{false, true, tr("系統時間(RTC)"),                   E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //16
+        new TEST_INFO{false, true, tr("GPS接收 Tx/Rx"),                   E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //17
+        new TEST_INFO{false, true, tr("GPS電源輸出"),                     E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //18
+        new TEST_INFO{false, true, tr("G-SENSOR晃動測試"),                E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //19
+        new TEST_INFO{false, true, tr("G-SENSOR靜止測試"),                E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //20
+        new TEST_INFO{false, true, tr("4G連線"),                          E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //21
+        new TEST_INFO{false, true, tr("LAN"),                            E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //22
+        new TEST_INFO{false, true, tr("SPEED Emitter follower"),         E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //23
+        new TEST_INFO{false, true, tr("SPEED Open Collector"),           E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //24
+        new TEST_INFO{false, true, tr("SPEED Open Collector電壓值"),      E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //25
+        new TEST_INFO{false, true, tr("ENGINE RPM Emitter follower"),    E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //26
+        new TEST_INFO{false, true, tr("ENGINE RPM Open Collector"),      E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //27
+        new TEST_INFO{false, true, tr("ENGINE RPM Open Collector電壓值"), E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //28
+        new TEST_INFO{false, true, tr("LED燈號"),                         E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //29
+        new TEST_INFO{false, true, tr("IR接收 (前面、延長線、Indicator)"),  E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //30
+        new TEST_INFO{false, true, tr("CAN BUS"),                        E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //31
+        new TEST_INFO{false, true, tr("Trigger輸入 (8組)"),               E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //32
+        new TEST_INFO{false, true, tr("Key Lock"),                       E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //33
+        new TEST_INFO{false, true, tr("Panic 輸入"),                      E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //34
+        new TEST_INFO{false, true, tr("COM NC/NO"),                      E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //35
+        new TEST_INFO{false, true, tr("Do輸出 (4組)"),                    E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //36
+        new TEST_INFO{false, true, tr("D-Sub RS-232 Tx/Rx"),             E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //37
+        new TEST_INFO{false, true, tr("DC12V Out輸出"),                   E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //38
+        new TEST_INFO{false, true, tr("蜂鳴器輸出"),                       E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //39
+        new TEST_INFO{false, true, tr("VDET電壓偵測"),                     E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm02(parent); }}, //40
+        new TEST_INFO{false, true, tr("金電容供電"),                       E_AUTO,   E_NONE, [](QWidget *parent) -> TestForm* { return new TestForm04(parent); }}, //41
+        };
 
     saveTableTitle.clear();
     saveTableTitle.reserve(testTable.size());
@@ -88,19 +125,124 @@ MainWindow::MainWindow(QWidget *parent)
         });
     });
     /**************************** Test Item Setting End   ***********************************************/
+
+    connect(&curSendTimer, &QTimer::timeout, this, &MainWindow::curSendCommand);
+    openSerialPortCUR();  // get voltage current port
     saveCurrent = QString("");  // device current
     saveVoltage = QString("");  // device voltage
 
     infoForm.setNotice("Test is Ready");
     ui->vContainerLayout->addWidget(&infoForm);
     infoForm.show();
+
+    chkFwVerTimer.setSingleShot(true);
+    connect(&chkFwVerTimer, &QTimer::timeout, this, [this]() {
+        infoForm.setNotice("通訊未回應，請檢查連接，重新接上電源，\n"
+                           "等待PWR燈號恆亮，\n"
+                           "並重新啟動測試(點擊\"製程序號\"內容)\n");
+        ui->vContainerLayout->addWidget(&infoForm);
+        infoForm.show();
+    });
+
+    QTimer::singleShot(1500, this, &MainWindow::OnFirstInitalWindow);
 }
 
 MainWindow::~MainWindow()
 {
     qDeleteAll(testTable);
     testTable.clear();
+
+    cfg.setCfgValue("user",       "id",  ui->operator_value->text());
+    cfg.setCfgValue("SerialPort", "com", ui->serialport_value->text());
+
+    if (serialPortFAC.isOpen())
+    {
+        cfg.setCfgValue("SerialPort", "baudRate",    QString::number(serialPortFAC.baudRate()));
+        cfg.setCfgValue("SerialPort", "dataBits",    QString::number(serialPortFAC.dataBits()));
+        cfg.setCfgValue("SerialPort", "stopBits",    QString::number(serialPortFAC.stopBits()));
+        cfg.setCfgValue("SerialPort", "parity",      QString::number(serialPortFAC.parity()));
+        cfg.setCfgValue("SerialPort", "flowControl", QString::number(serialPortFAC.flowControl()));
+
+        serialPortFAC.close();
+    }
+
+    if (serialPortCUR.isOpen())
+    {
+        serialPortCUR.close();
+    }
+
     delete ui;
+}
+
+void MainWindow::setSerialPort(QString str)
+{
+    if (!serialPortFAC.isOpen())
+    {
+        serialPortFAC.setPortName(str);
+
+        // baud rate
+        serialPortFAC.setBaudRate(cfg.getCfgValue("SerialPort", "baudRate").toUInt());
+
+        // data bits
+        serialPortFAC.setDataBits(QSerialPort::DataBits(cfg.getCfgValue("SerialPort", "dataBits").toUInt()));
+
+        // stop bits
+        serialPortFAC.setStopBits(QSerialPort::StopBits(cfg.getCfgValue("SerialPort", "stopBits").toUInt()));
+
+        // parity
+        serialPortFAC.setParity(QSerialPort::Parity(cfg.getCfgValue("SerialPort", "parity").toUInt()));
+
+        // flow control
+        serialPortFAC.setFlowControl(QSerialPort::FlowControl(cfg.getCfgValue("SerialPort", "flowControl").toUInt()));
+
+        qDebug() << "portName:" << serialPortFAC.portName();
+        qDebug() << "baudRate:" <<  serialPortFAC.baudRate();
+        qDebug() << "dataBits:" <<  serialPortFAC.dataBits();
+        qDebug() << "stopBits:" <<  serialPortFAC.stopBits();
+        qDebug() << "parity:" <<  serialPortFAC.parity();
+        qDebug() << "flowControl:" <<  serialPortFAC.flowControl();
+
+        if (serialPortFAC.open(QIODevice::ReadWrite))
+        {
+            serialPortFAC.clear(); // Flush HW buffer
+            receivedData.clear();  // Flush SW buffer
+            connect(&serialPortFAC, &QSerialPort::readyRead, this, &MainWindow::readyReadSlot);
+            ui->serialport_value->setText(serialPortFAC.portName());
+        }
+    }
+}
+
+void MainWindow::setOperator(QString str)
+{
+    ui->operator_value->setText(str);
+}
+
+void MainWindow::startTest()
+{
+    if (!serialPortFAC.isOpen())
+    {
+        showErrorMessageBox(tr("Serial port is not available?"));
+        return;
+    }
+
+    saveCurrent = QString("");  // device current
+    saveVoltage = QString("");  // device voltage
+
+    InputDeviceIDDialog dialog;
+    if (QDialog::Accepted == dialog.exec()) {
+        ui->serialno_value->setText(dialog.deviceID());
+        ui->fwver_value->setText(tr("Not connected"));
+
+        if (sendData.length())
+            sendData.clear();
+
+        sendData = getCommand(E_OP_GET_FAC_FWVER, NULL, 0);
+        serialPortFAC.write(sendData);
+
+        // ui->stackedWidget->setCurrentIndex(0);
+        chkFwVerTimer.start(1000); // it's oneshot timer
+
+    }
 }
 
 void MainWindow::startTestGo()
@@ -126,6 +268,7 @@ void MainWindow::startTestGo()
             testItem->setSelected(true);
             ui->listView->selectionModel()->select(idx, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
             ui->listView->scrollTo(idx, QAbstractItemView::EnsureVisible);
+            ui->listView->selectionModel()->setCurrentIndex(idx, QItemSelectionModel::NoUpdate); //for update ui->listView->currentIndex()
             qDebug() << "startTestGo " << testItem->m_info->title;
 
             currentTestForm = testTable[i]->formFactory(this);
@@ -201,8 +344,8 @@ void MainWindow::testResult(bool result)
 
     writeCVSFile(result);
 
-    // startTest();
     stopTestGo();
+    QTimer::singleShot(0, this, &MainWindow::startTest);
 }
 
 //private slots:
@@ -210,6 +353,17 @@ void MainWindow::testResult(bool result)
 void MainWindow::onActionTestItemCookTriggered(bool checked)
 {
     m_isCookMode = checked;
+
+    if (checked && serialPortFAC.isOpen()) {
+        ui->actionTestItemCook->setChecked(false);
+
+        QMessageBox msgBox;
+        msgBox.setWindowTitle(tr("訊息"));
+        msgBox.setText(tr("請先斷開連線!!!"));
+        msgBox.setStandardButtons(QMessageBox::Ok);
+        msgBox.exec();
+        return;
+    }
 
     ui->listView->setDragDropMode(QAbstractItemView::InternalMove);
     ui->listView->setDefaultDropAction(Qt::MoveAction);
@@ -288,14 +442,17 @@ void MainWindow::onCheckAllClicked(bool checked)
 
 void MainWindow::onMovetoNextItem(TEST_RESULT result)
 {
-    int currentRow = -1;
-    for (int r = 0; r < model->rowCount(); ++r) {
-        if (ui->listView->indexWidget(model->index(r, 0)) == sender()) {
-            currentRow = r;
-            break;
-        }
-    }
-    QModelIndex idx = model->index(currentRow, 0);
+    // int currentRow = -1;
+    // for (int r = 0; r < model->rowCount(); ++r) {
+    //     if (ui->listView->indexWidget(model->index(r, 0)) == sender()) {
+    //         currentRow = r;
+    //         break;
+    //     }
+    // }
+    // QModelIndex idx = model->index(currentRow, 0);
+    auto idx = ui->listView->currentIndex();
+    int currentRow = idx.row();
+
     if (auto *testItem = qobject_cast<TestItem*>(ui->listView->indexWidget(idx))) {
         testItem->setSelected(false);
     }
@@ -315,6 +472,7 @@ void MainWindow::onMovetoNextItem(TEST_RESULT result)
                         testItem->setSelected(true);
                         ui->listView->selectionModel()->select(idx, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
                         ui->listView->scrollTo(idx, QAbstractItemView::EnsureVisible);
+                        ui->listView->selectionModel()->setCurrentIndex(idx, QItemSelectionModel::NoUpdate); //for update ui->listView->currentIndex()
                     }
                     qDebug() << "pCurrentItem " << testTable[i]->title;
 
@@ -335,7 +493,6 @@ void MainWindow::onMovetoNextItem(TEST_RESULT result)
             }
 
             if(i>=count) {
-                stopTestGo();
                 checkAllResult();
             }
 
@@ -365,7 +522,282 @@ void MainWindow::onCheckProc(bool isChecked)
     }
 }
 
+
+void MainWindow::OnFirstInitalWindow()
+{
+    startTest();
+
+    ui->serialno_value->setEnabled(true);
+}
+
+void MainWindow::onActionSerial_PortTriggered()
+{
+    SerialPortDialog dialog(this);
+
+    if (serialPortFAC.isOpen())
+    {
+        QMessageBox msgBox;
+        msgBox.setWindowTitle(tr("訊息"));
+        msgBox.setText(tr("斷開連線?"));
+        msgBox.setStandardButtons(QMessageBox::Ok | QMessageBox::Cancel);
+
+        if (QMessageBox::Cancel == msgBox.exec())
+            return;
+
+        stopTestGo();
+        serialPortFAC.close();
+        ui->serialport_value->setText("");
+    }
+
+    if (ui->actionTestItemCook->isChecked())
+    {   // 編輯測試項目中
+        QMessageBox msgBox;
+        msgBox.setWindowTitle(tr("Message"));
+        msgBox.setText(tr("請關閉\n選單->設定->編輯測項"));
+        msgBox.setStandardButtons(QMessageBox::Ok);
+
+        if (QMessageBox::Ok == msgBox.exec())
+            return;
+    }
+
+    if (QDialog::Accepted == dialog.exec())
+    {
+        if (dialog.openSerialPort(serialPortFAC))
+        {
+            connect(&serialPortFAC, &QSerialPort::readyRead, this, &MainWindow::readyReadSlot);
+            ui->serialport_value->setText(serialPortFAC.portName());
+            startTest();
+        }
+        else
+        {
+            QMessageBox msgBox;
+            msgBox.setWindowTitle(tr("Message"));
+            msgBox.setText(tr("SerialPort can not open"));
+            msgBox.setStandardButtons(QMessageBox::Ok);
+            msgBox.exec();
+        }
+    }
+}
+
+void MainWindow::onSerialno_valueClicked()
+{
+    startTest();
+}
+
+void MainWindow::readyReadSlot()
+{
+    QByteArray arr = serialPortFAC.readAll();
+    // Debug: Print ALL received data
+    if (!arr.isEmpty()) {
+        // ui->textBrowser->append("Rx: " + arr.toHex());
+    }
+
+    receivedData.append(arr);
+
+    // Process ALL packets in the buffer
+    while (parseResponse(receivedData))
+    {
+        // Loop continues as long as a packet is successfully parsed and removed
+    }
+
+    // Safety: If buffer gets too huge (e.g. sync fail), clear it to prevent lag bomb
+    if (receivedData.length() > 2048) {
+        receivedData.clear();
+    }
+
+    if (arr.length())
+        arr.clear();
+}
+
+void MainWindow::readyReadSlotCUR()
+{   // read current&voltage data
+    QByteArray arr = serialPortCUR.readAll();
+
+    char* pdata = (char*)arr.data()+7; // head size 7
+
+    double voltage = (double)((uint8_t)pdata[0]*16*16 + (uint8_t)pdata[1])/100;
+    double current = (double)((uint8_t)pdata[2]*16*16 + (uint8_t)pdata[3])/1000;
+    ui->voltage->setText(QString::number(voltage, 10, 2)+"V");
+    ui->current->setText(QString::number(current, 10, 3)+"A");
+}
+
+void MainWindow::curSendCommand()
+{
+    qDebug() << "curSendCommand";
+    if (serialPortCUR.isOpen())
+    {
+        /*temp[0] = 0x01;
+        temp[1] = 0x03;
+        temp[2] = 0x00;
+        temp[3] = 0x09;
+        temp[4] = 0x00;
+        temp[5] = 0x04;
+        temp[6] = 0x94;
+        temp[7] = 0x0B;
+
+        temp[0] = 0x01;
+        temp[1] = 0x06;
+        temp[2] = 0x00;
+        temp[3] = 0x06;
+        temp[4] = 0x00;
+        temp[5] = 0x01;
+        temp[6] = 0xA8;
+        temp[7] = 0x0B;*/
+
+        char temp[8];
+        temp[0] = 0x01;
+        temp[1] = 0x03;
+        temp[2] = 0x00;
+        temp[3] = 0x00;
+        temp[4] = 0x00;
+        temp[5] = 0x0A;
+        temp[6] = 0xC5;
+        temp[7] = 0xCD;
+
+        QByteArray data;
+        data.append(temp, sizeof(temp));
+
+        serialPortCUR.write(data);
+    }
+}
+
 //private:
+
+void MainWindow::showErrorMessageBox(QString str)
+{
+    QMessageBox msgBox;
+    msgBox.setWindowTitle(tr("訊息"));
+    msgBox.setText(str);
+    msgBox.setStandardButtons(QMessageBox::Ok);
+    msgBox.exec();
+
+    return;
+}
+
+QByteArray MainWindow::getCommand(uint8_t opCode, char *pData, int len)
+{
+    QByteArray arr;
+
+    UART_HEAD head;
+    memset(&head, 0, sizeof(head));
+
+    head.startCode[0] = 0x57;
+    head.startCode[1] = 0x34;
+    head.opCode       = opCode;
+    head.ack          = 0x00;
+    head.length       = len;
+
+    // ----- check sum -----
+    char *pBuf = (char*)&head;
+    for (int i=0; i<(int)(sizeof(UART_HEAD)-1); i++)
+        head.checksum ^= pBuf[i];
+
+    for (int i=0; i<len; i++)
+        head.checksum ^= pData[i];
+    // ----- check sum -----
+
+    arr.append((char*)&head,  sizeof(head));
+    arr.append((char*)pData, len);
+    return  arr;
+}
+
+bool MainWindow::parseResponse(QByteArray &uartData)
+{
+    // Sync Loop: Find valid Start Code (0x57, 0x34)
+    while (uartData.length() >= sizeof(UART_HEAD))
+    {
+        UART_HEAD *pHead = (UART_HEAD*)uartData.data();
+        if (pHead->startCode[0] != 0x57 || pHead->startCode[1] != 0x34)
+        {
+            uartData.remove(0, 1); // Discard 1 byte (slide window)
+            continue;
+        }
+
+        // Header Valid, Check Payload Length
+        // Must cast to unsigned char first to prevent sign extension (frame length > 127 becoming huge unsigned int)
+        if ((unsigned int)(unsigned char)pHead->length > (unsigned int)uartData.length()-sizeof(UART_HEAD))
+        {
+            return false; // Not enough data yet
+        }
+
+        break; // Valid Packet Found
+    }
+
+    if (uartData.length() < sizeof(UART_HEAD))
+        return false;
+
+    UART_HEAD *pHead = (UART_HEAD*)uartData.data();
+
+    // ---- checksume ------
+    char ChkSum = 0x0;
+
+    for (int i=0; i<(int)sizeof(UART_HEAD)-1; i++)
+        ChkSum ^= (unsigned char)uartData.at(i);
+
+    for (int i= (int)sizeof(UART_HEAD); i< (int)sizeof(UART_HEAD) + pHead->length; i++)
+        ChkSum ^= (unsigned char)uartData.at(i);
+
+    if ((char)pHead->checksum != (char)ChkSum)
+    {
+        uartData.remove(0, pHead->length + sizeof(UART_HEAD));
+        return false;
+    }
+
+    uartData.at(0);
+
+    // --- 開始解析 --------
+    switch (pHead->opCode)
+    {
+    case E_OP_GET_FAC_FWVER:
+        chkFwVerTimer.stop();
+        if (0x01 == pHead->ack) // 1: success 2: faile
+        {
+            FAC_VER_RSP* fac = (FAC_VER_RSP*)(uartData.data()+sizeof(UART_HEAD));
+            ui->fwver_value->setText("V"+ QString::number(fac->ver[0]) + "." + \
+                                     QString::number(fac->ver[1]) + "." + \
+                                     QString::number(fac->ver[2]*0x100 + fac->ver[3]) );
+            startTestGo();
+        }
+        else
+        {
+            ui->fwver_value->setText(tr("Not connected"));
+            stopTestGo();
+        }
+        break;
+
+    default:
+        break;
+    }
+
+    uartData.remove(0, pHead->length + sizeof(UART_HEAD));
+    return true;
+}
+
+void MainWindow::openSerialPortCUR()
+{
+    if (!serialPortCUR.isOpen())
+    {
+        serialPortCUR.setPortName(cfg.getCfgValue("SerialPortCUR", "com"));
+
+        // baud rate
+        serialPortCUR.setBaudRate(cfg.getCfgValue("SerialPortCUR", "baudRate").toUInt());
+
+        qDebug() << "DC portName:" << serialPortCUR.portName();
+        qDebug() << "DC baudRate:" <<  serialPortCUR.baudRate();
+
+        if (serialPortCUR.open(QIODevice::ReadWrite))
+        {
+            connect(&serialPortCUR, &QSerialPort::readyRead, this, &MainWindow::readyReadSlotCUR);
+
+            if (!curSendTimer.isActive())
+                curSendTimer.start(1000);
+        }
+        else
+        {
+            showErrorMessageBox(tr("電流偵測串口無法連接"));
+        }
+    }
+}
 
 void MainWindow::bindRowWidget(int row)
 {

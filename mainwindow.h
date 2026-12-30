@@ -3,8 +3,11 @@
 
 #include <QMainWindow>
 #include <QStandardItemModel>
+#include <QSerialPort>
+#include <QTimer>
 #include "testitem.h"
 #include "testform/infoform.h"
+#include "config.h"
 
 class ReorderableStandardItemModel : public QStandardItemModel {
 public:
@@ -43,6 +46,9 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
 
+    void setSerialPort(QString str);
+    void setOperator(QString str);
+    void startTest();
     void startTestGo();
     void stopTestGo();
     void checkAllResult();
@@ -54,8 +60,18 @@ private slots:
     void onCheckAllClicked(bool checked);
     void onMovetoNextItem(TEST_RESULT result);
     void onCheckProc(bool isChecked);
+    void OnFirstInitalWindow();
+    void onActionSerial_PortTriggered();
+    void onSerialno_valueClicked();
+    void readyReadSlot();
+    void readyReadSlotCUR();
+    void curSendCommand();
 
 private:
+    void        showErrorMessageBox(QString str);
+    QByteArray  getCommand(uint8_t opCode, char *pData, int len);
+    bool    parseResponse(QByteArray &uartData);
+    void    openSerialPortCUR();
     void    bindRowWidget(int row);
     void    saveTestConfig(const QString &filePath);
     void    loadTestConfig(const QString &filePath);
@@ -63,6 +79,16 @@ private:
     void    writeCVSFile(bool result);
 
     Ui::MainWindow *ui;
+    QSerialPort     serialPortFAC;
+    QSerialPort     serialPortCUR; // for current tool
+    Config          cfg;
+
+    QTimer          curSendTimer;
+    QTimer          chkFwVerTimer;
+
+    QByteArray      sendData;
+    QByteArray      receivedData;
+
     QString         strMode;
     QString         qCVSPath;
     QString         saveCurrent;  // device current
